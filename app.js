@@ -1,27 +1,10 @@
-
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+import { getDatabase, ref, get, set, update, onValue } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js";
 
-import {
-  getAuth,
-  signInAnonymously
-} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
-
-import {
-  getDatabase,
-  ref,
-  get,
-  set,
-  update,
-  remove,
-  onValue
-} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js";
-
-// ==========================================
-// 1. FIREBASE CONFIGURATION
-// ==========================================
-
+/* Keep your existing Firebase project configuration. */
 const firebaseConfig = {
-  apiKey: "AIzaSyAznsW3cB8xo_76Mb2KJoLg1e4n_7C4Qm0",
+  apiKey: "AIzaSyAznsW3cB8xo_76Mb2K2JoLg1e4n_7C4Qm0",
   authDomain: "vex-tracker-cd912.firebaseapp.com",
   databaseURL: "https://vex-tracker-cd912-default-rtdb.firebaseio.com",
   projectId: "vex-tracker-cd912",
@@ -31,13 +14,34 @@ const firebaseConfig = {
   measurementId: "G-CHDB89VHKK"
 };
 
-// ==========================================
-// 2. INITIALIZE FIREBASE
-// ==========================================
-
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const database = getDatabase(app);
+
+const STOP_CODES = ["STOP1", "STOP2", "STOP3", "STOP4"];
+
+const STOP_POSITIONS = {
+  STOP1: { x: 75, y: 55 },
+  STOP2: { x: 75, y: 245 },
+  STOP3: { x: 265, y: 245 },
+  STOP4: { x: 265, y: 55 }
+};
+
+/* Estimated travel time between QR checkpoints.
+   Adjust after testing your robot. */
+const ESTIMATED_SECONDS_BETWEEN_STOPS = 5;
+const SEGMENT_MS = ESTIMATED_SECONDS_BETWEEN_STOPS * 1000;
+
+/* Cargo camera detection area. */
+const CARGO_ROI = {
+  x: 0.20,
+  y: 0.38,
+  width: 0.60,
+  height: 0.55
+};
+
+const CARGO_CHECK_INTERVAL_MS = 500;
+const CARGO_STABLE_SAMPLES = 4;
 
 let currentRoomId = null;
 let currentRoomData = {};
@@ -45,57 +49,51 @@ let isViewer = false;
 let cameraStream = null;
 let scanning = false;
 let animationFrame = null;
-let lastDetectedCode = null;
-let lastCapturedCode = null;
+let lastAcceptedQr = null;
+let lastQrSeenAt = 0;
 let captureInProgress = false;
-let lastSeenTime = 0;
-let currentFacingMode = "environment";
+let lastCargoCheck = 0;
+let pendingCargo = null;
+let pendingCargoCount = 0;
+let cargoCalibration = loadCargoCalibration();
 
-const STOP_CODES = ["STOP1", "STOP2", "STOP3", "STOP4"];
+const $ = id => document.getElementById(id);
 
-const roomParameter = new URLSearchParams(window.location.search).get("view");
+const video = $("video");
+const ownerControls = $("ownerControls");
+const viewerMessage = $("viewerMessage");
+const connectionElement = $("connection");
+const statusElement = $("status");
+const cameraState = $("cameraState");
+const cameraMessage = $("cameraMessage");
+const trackCar = $("trackCar");
+const trackPosition = $("trackPosition");
+const progressText = $("progressText");
+const progressBar = $("progressBar");
+const lapCountElement = $("lapCount");
+const cargoStatusElement = $("cargoStatus");
+const nextStopElement = $("nextStop");
+const lastStopElement = $("lastStop");
+const lastUpdatedElement = $("lastUpdated");
+const gallery = $("gallery");
+const shareLink = $("shareLink");
+const copyStatus = $("copyStatus");
+const calibrationStatus = $("calibrationStatus");
 
-const ownerControls = document.getElementById("ownerControls");
-const viewerMessage = document.getElementById("viewerMessage");
+const roomParameter = new URLSearchParams(location.search).get("view");
 
-// ==========================================
-// 3. HTML ELEMENTS
-// ==========================================
+const scanCanvas = document.createElement("canvas");
+const scanContext = scanCanvas.getContext("2d", {
+  willReadFrequently: true
+});
 
-const video = document.getElementById("video");
+const cargoCanvas = document.createElement("canvas");
+cargoCanvas.width = 100;
+cargoCanvas.height = 80;
 
-const startButton = document.getElementById("startButton");
-const stopButton = document.getElementById("stopButton");
-const manualButton = document.getElementById("manualButton");
-const resetButton = document.getElementById("resetButton");
-
-const cameraState = document.getElementById("cameraState");
-const cameraMessage = document.getElementById("cameraMessage");
-
-const statusElement = document.getElementById("status");
-const connectionElement = document.getElementById("connection");
-
-const progressText = document.getElementById("progressText");
-const progressBar = document.getElementById("progressBar");
-
-const lastStopElement = document.getElementById("lastStop");
-const nextStopElement = document.getElementById("nextStop");
-const lastUpdatedElement = document.getElementById("lastUpdated");
-
-const trackCar = document.getElementById("trackCar");
-const trackPosition = document.getElementById("trackPosition");
-
-const gallery = document.getElementById("gallery");
-
-const shareLink = document.getElementById("shareLink");
-const copyLinkButton = document.getElementById("copyLinkButton");
-const copyStatus = document.getElementById("copyStatus");
-
-const pageHeading = document.getElementById("pageHeading");
-
-// ==========================================
-// 4. HELPER FUNCTIONS
-// ==========================================
+const cargoContext = cargoCanvas.getContext("2d", {
+  willReadFrequently: true
+});
 
 function setText(element, value) {
   if (element) {
@@ -103,67 +101,58 @@ function setText(element, value) {
   }
 }
 
-function setCameraMessage(message) {
-  setText(cameraMessage, message);
-}
-
-function getStopNumber(code) {
-  return STOP_CODES.indexOf(code) + 1;
-}
-
-function getCompletedStops() {
-  return STOP_CODES.filter(code =>
-    currentRoomData.stops &&
-    currentRoomData.stops[code]
-  );
-}
-
-function getNextStop() {
-  return STOP_CODES.find(code =>
-    !currentRoomData.stops ||
-    !currentRoomData.stops[code]
-  );
-}
-
-function getFormattedTime(timestamp) {
-  if (!timestamp) return "Not recorded";
-
-  return new Date(timestamp).toLocaleString();
+function roomPath(suffix = "") {
+  return "rooms/" + currentRoomId + (suffix ? "/" + suffix : "");
 }
 
 function createRoomId() {
-  if (window.crypto && crypto.randomUUID) {
-    return crypto.randomUUID().replaceAll("-", "");
-  }
-
-  return (
-    Date.now().toString(36) +
-    Math.random().toString(36).substring(2, 15)
-  );
+  return crypto.randomUUID
+    ? crypto.randomUUID().replaceAll("-", "")
+    : Date.now().toString(36) + Math.random().toString(36).slice(2);
 }
 
-// ==========================================
-// 5. INITIALIZE ROOM
-// ==========================================
+function formatTime(timestamp) {
+  return timestamp
+    ? new Date(timestamp).toLocaleTimeString()
+    : "Not recorded";
+}
 
+function getExpectedStop() {
+  return currentRoomData.status?.nextExpected || "STOP1";
+}
+
+function getLastStop() {
+  return currentRoomData.status?.lastStop || "None";
+}
+
+function getCompletedThisLap() {
+  const last = getLastStop();
+
+  if (last === "None") {
+    return 0;
+  }
+
+  return STOP_CODES.indexOf(last) + 1;
+}
+
+/* Initialize driver or viewer session. */
 async function initializeRoom() {
+
   if (roomParameter) {
+
     isViewer = true;
     currentRoomId = roomParameter;
 
-    if (ownerControls) {
-      ownerControls.style.display = "none";
-    }
+    ownerControls?.classList.add("hidden");
+    viewerMessage?.classList.remove("hidden");
 
-    if (viewerMessage) {
-      viewerMessage.style.display = "block";
-      viewerMessage.textContent =
-        "You are viewing the live VEX Tracker session.";
-    }
-
-    setText(pageHeading, "VEX Tracker - Live Viewer");
+    setText(
+      $("pageHeading"),
+      "VEX Tracker — Live Viewer"
+    );
 
   } else {
+
     isViewer = false;
 
     currentRoomId = localStorage.getItem("vexTrackerRoom");
@@ -177,97 +166,110 @@ async function initializeRoom() {
       );
     }
 
-    if (ownerControls) {
-      ownerControls.style.display = "block";
-    }
+    ownerControls?.classList.remove("hidden");
+    viewerMessage?.classList.add("hidden");
 
-    if (viewerMessage) {
-      viewerMessage.style.display = "none";
-    }
-
-    setText(pageHeading, "VEX Tracker");
+    setText(
+      $("pageHeading"),
+      "VEX Tracker Control"
+    );
 
     createShareLink();
   }
 
-  const roomRef = ref(
-    database,
-    "rooms/" + currentRoomId
-  );
+  const roomRef = ref(database, roomPath());
 
-  const existingRoom = await get(roomRef);
+  const snapshot = await get(roomRef);
 
-  if (!existingRoom.exists() && !isViewer) {
+  if (!snapshot.exists() && !isViewer) {
+
     await set(roomRef, {
+
       status: {
         lastStop: "None",
-        updatedAt: Date.now()
+        nextExpected: "STOP1",
+        lapCount: 0,
+        cargoStatus: "UNKNOWN",
+        updatedAt: Date.now(),
+        segmentStartedAt: null
       },
+
       stops: {}
+
     });
   }
 
   listenForRoomUpdates();
 
-  setText(connectionElement, "Connected to Firebase");
+  setText(
+    connectionElement,
+    "Connected to Firebase"
+  );
 }
 
-// ==========================================
-// 6. CREATE SHAREABLE VIEWER LINK
-// ==========================================
-
+/* Generate shared viewer link. */
 function createShareLink() {
+
   if (!shareLink) return;
 
-  const viewerUrl = new URL(window.location.href);
+  const url = new URL(location.href);
 
-  viewerUrl.search = "";
-  viewerUrl.searchParams.set("view", currentRoomId);
+  url.search = "";
 
-  shareLink.value = viewerUrl.toString();
-}
-
-if (copyLinkButton) {
-  copyLinkButton.addEventListener("click", async () => {
-    if (!shareLink || !shareLink.value) return;
-
-    try {
-      await navigator.clipboard.writeText(shareLink.value);
-
-      setText(copyStatus, "Link copied! Send it to the other phone.");
-
-    } catch (error) {
-      shareLink.select();
-      document.execCommand("copy");
-
-      setText(copyStatus, "Link copied!");
-    }
-  });
-}
-
-// ==========================================
-// 7. LISTEN FOR FIREBASE UPDATES
-// ==========================================
-
-function listenForRoomUpdates() {
-  const roomRef = ref(
-    database,
-    "rooms/" + currentRoomId
+  url.searchParams.set(
+    "view",
+    currentRoomId
   );
 
+  shareLink.value = url.toString();
+}
+
+$("copyLinkButton")?.addEventListener(
+  "click",
+  async () => {
+
+    try {
+
+      await navigator.clipboard.writeText(
+        shareLink.value
+      );
+
+      setText(
+        copyStatus,
+        "Viewer link copied. Send it to the other phone."
+      );
+
+    } catch {
+
+      shareLink.select();
+
+      document.execCommand("copy");
+
+      setText(
+        copyStatus,
+        "Viewer link copied."
+      );
+    }
+  }
+);
+
+/* Listen for live Firebase updates. */
+function listenForRoomUpdates() {
+
   onValue(
-    roomRef,
+    ref(database, roomPath()),
+
     snapshot => {
-      if (!snapshot.exists()) {
-        currentRoomData = {};
-      } else {
-        currentRoomData = snapshot.val() || {};
-      }
+
+      currentRoomData = snapshot.val() || {};
 
       renderRoom();
+
     },
+
     error => {
-      console.error("Firebase listener error:", error);
+
+      console.error(error);
 
       setText(
         connectionElement,
@@ -277,150 +279,212 @@ function listenForRoomUpdates() {
   );
 }
 
-// ==========================================
-// 8. DISPLAY TRACKING INFORMATION
-// ==========================================
-
+/* Update the entire tracking display. */
 function renderRoom() {
-  const completedStops = getCompletedStops();
-  const completedCount = completedStops.length;
+
+  const status = currentRoomData.status || {};
+
+  const completed = getCompletedThisLap();
+
+  const lapCount = Number(status.lapCount || 0);
+
+  setText(
+    lapCountElement,
+    String(lapCount)
+  );
+
+  setText(
+    cargoStatusElement,
+    status.cargoStatus || "UNKNOWN"
+  );
+
+  cargoStatusElement?.classList.toggle(
+    "loaded",
+    status.cargoStatus === "LOADED"
+  );
+
+  cargoStatusElement?.classList.toggle(
+    "unloaded",
+    status.cargoStatus === "UNLOADED"
+  );
 
   setText(
     progressText,
-    completedCount + " of 4 stops completed"
+    `${completed} of 4 stops completed this lap`
   );
 
   if (progressBar) {
-    progressBar.style.width =
-      (completedCount / 4 * 100) + "%";
+    progressBar.style.width = `${completed * 25}%`;
   }
 
-  const lastStop =
-    currentRoomData.status?.lastStop || "None";
-
-  setText(lastStopElement, lastStop);
-
-  const nextStop = getNextStop();
+  setText(
+    lastStopElement,
+    status.lastStop || "None"
+  );
 
   setText(
     nextStopElement,
-    nextStop || "All stops completed!"
-  );
-
-  if (completedCount === 4) {
-    setText(statusElement, "Tracking complete!");
-  } else {
-    setText(statusElement, "Tracking in progress");
-  }
-
-  setText(
-    lastUpdatedElement,
-    getFormattedTime(
-      currentRoomData.status?.updatedAt
+    (status.nextExpected || "STOP1").replace(
+      "STOP",
+      "STOP "
     )
   );
 
-  updateTrackPosition(lastStop);
-  updateGallery();
+  setText(
+    lastUpdatedElement,
+    "Last update: " + formatTime(status.updatedAt)
+  );
+
+  setText(
+    statusElement,
+    status.lastStop === "STOP4"
+      ? "Lap completed — continuing counterclockwise"
+      : "Tracking in progress"
+  );
 
   STOP_CODES.forEach(code => {
-    const marker = document.getElementById(
-      "marker-" + code
-    );
 
-    if (marker) {
-      marker.style.opacity =
-        currentRoomData.stops &&
-        currentRoomData.stops[code]
-          ? "1"
-          : "0.35";
-    }
+    const marker = $("marker-" + code);
+
+    const visited =
+      STOP_CODES.indexOf(code) < completed;
+
+    marker?.classList.toggle(
+      "visited",
+      visited
+    );
   });
+
+  updateTrackPosition();
+
+  updateGallery();
 }
 
-// ==========================================
-// 9. UPDATE CAR POSITION ON TRACK
-// ==========================================
+/* Estimate the car's location between checkpoints. */
+function updateTrackPosition() {
 
-function updateTrackPosition(lastStop) {
-  const positions = {
-    STOP1: { x: "15%", y: "50%" },
-    STOP2: { x: "50%", y: "15%" },
-    STOP3: { x: "85%", y: "50%" },
-    STOP4: { x: "50%", y: "85%" }
-  };
+  const status = currentRoomData.status || {};
 
-  if (lastStop === "None" || !positions[lastStop]) {
-    return;
+  const last = status.lastStop || "None";
+
+  const expected = status.nextExpected || "STOP1";
+
+  let x = STOP_POSITIONS.STOP1.x;
+
+  let y = STOP_POSITIONS.STOP1.y;
+
+  let description = "Waiting for STOP 1";
+
+  if (last !== "None" && STOP_POSITIONS[last]) {
+
+    const from = STOP_POSITIONS[last];
+
+    const to =
+      STOP_POSITIONS[expected] || STOP_POSITIONS.STOP1;
+
+    const started = Number(
+      status.segmentStartedAt ||
+      status.updatedAt ||
+      Date.now()
+    );
+
+    const elapsed = Math.max(
+      0,
+      Date.now() - started
+    );
+
+    const fraction = Math.min(
+      0.92,
+      elapsed / SEGMENT_MS
+    );
+
+    x = from.x + (to.x - from.x) * fraction;
+
+    y = from.y + (to.y - from.y) * fraction;
+
+    description = fraction >= 0.9
+
+      ? `Estimated near ${expected.replace("STOP", "STOP ")} — waiting for QR confirmation`
+
+      : `Estimated between ${last.replace("STOP", "STOP ")} and ${expected.replace("STOP", "STOP ")}`;
   }
 
-  const position = positions[lastStop];
-
-  if (trackCar) {
-    trackCar.style.left = position.x;
-    trackCar.style.top = position.y;
-    trackCar.style.transform = "translate(-50%, -50%)";
-  }
+  trackCar?.setAttribute(
+    "transform",
+    `translate(${x} ${y})`
+  );
 
   setText(
     trackPosition,
-    "Car last detected at " + lastStop
+    "Car position: " + description
   );
 }
 
-// ==========================================
-// 10. DISPLAY PHOTOS
-// ==========================================
+/* Keep the car icon moving on both phones. */
+function animateTrack() {
 
+  if (
+    currentRoomData.status?.lastStop &&
+    currentRoomData.status.lastStop !== "None"
+  ) {
+
+    updateTrackPosition();
+  }
+
+  requestAnimationFrame(animateTrack);
+}
+
+/* Display the most recent photos from each stop. */
 function updateGallery() {
+
   if (!gallery) return;
 
   gallery.innerHTML = "";
 
   STOP_CODES.forEach(code => {
+
     const stop = currentRoomData.stops?.[code];
 
     const card = document.createElement("div");
 
-    card.style.padding = "12px";
-    card.style.marginBottom = "12px";
-    card.style.border = "1px solid #ccc";
-    card.style.borderRadius = "10px";
+    card.className = "photoCard";
 
     const heading = document.createElement("h3");
-    heading.textContent = code;
+
+    heading.textContent = code.replace(
+      "STOP",
+      "STOP "
+    );
 
     card.appendChild(heading);
 
-    if (stop && stop.photo) {
+    if (stop?.photo) {
+
       const image = document.createElement("img");
 
       image.src = stop.photo;
-      image.alt = "Photo captured at " + code;
-      image.style.width = "100%";
-      image.style.maxWidth = "350px";
-      image.style.borderRadius = "8px";
+
+      image.alt = "Latest capture at " + code;
 
       card.appendChild(image);
 
       const time = document.createElement("p");
 
+      time.className = "muted";
+
       time.textContent =
-        "Captured: " + getFormattedTime(stop.timestamp);
+        "Captured: " + formatTime(stop.timestamp);
 
       card.appendChild(time);
 
-      const completed = document.createElement("p");
-
-      completed.textContent = "Completed";
-      completed.style.color = "green";
-
-      card.appendChild(completed);
-
     } else {
+
       const waiting = document.createElement("p");
 
+      waiting.className = "muted";
+
       waiting.textContent = "Waiting for QR code...";
+
       card.appendChild(waiting);
     }
 
@@ -428,30 +492,30 @@ function updateGallery() {
   });
 }
 
-// ==========================================
-// 11. COMPRESS PHOTO
-// ==========================================
-
+/* Capture a photo when a QR checkpoint is detected. */
 function capturePhoto() {
-  if (!video || !video.videoWidth || !video.videoHeight) {
+
+  if (!video?.videoWidth || !video?.videoHeight) {
+
     throw new Error("Camera is not ready.");
   }
 
   const canvas = document.createElement("canvas");
 
-  const maxWidth = 800;
-
   const scale = Math.min(
     1,
-    maxWidth / video.videoWidth
+    800 / video.videoWidth
   );
 
-  canvas.width = Math.round(video.videoWidth * scale);
-  canvas.height = Math.round(video.videoHeight * scale);
+  canvas.width = Math.round(
+    video.videoWidth * scale
+  );
 
-  const context = canvas.getContext("2d");
+  canvas.height = Math.round(
+    video.videoHeight * scale
+  );
 
-  context.drawImage(
+  canvas.getContext("2d").drawImage(
     video,
     0,
     0,
@@ -459,198 +523,207 @@ function capturePhoto() {
     canvas.height
   );
 
-  return canvas.toDataURL("image/jpeg", 0.65);
+  return canvas.toDataURL(
+    "image/jpeg",
+    0.55
+  );
 }
 
-// ==========================================
-// 12. SAVE STOP AND PHOTO TO FIREBASE
-// ==========================================
-
+/* Record only the next expected stop.
+   STOP4 completes a lap. */
 async function saveStop(code) {
-  if (isViewer) return;
-
-  if (!STOP_CODES.includes(code)) {
-    console.warn("Unknown QR code:", code);
-    return;
-  }
-
-  if (captureInProgress) return;
 
   if (
-    currentRoomData.stops &&
-    currentRoomData.stops[code]
+    isViewer ||
+    captureInProgress ||
+    code !== getExpectedStop()
   ) {
     return;
   }
 
   captureInProgress = true;
 
-  setCameraMessage(
-    "QR code detected: " + code + ". Capturing photo..."
-  );
+  const timestamp = Date.now();
 
   try {
+
     const photo = capturePhoto();
 
-    const timestamp = Date.now();
-
-    const stopData = {
-      code: code,
-      photo: photo,
-      timestamp: timestamp
-    };
-
-    const stopRef = ref(
-      database,
-      "rooms/" + currentRoomId +
-      "/stops/" + code
+    await set(
+      ref(database, roomPath("stops/" + code)),
+      {
+        code,
+        photo,
+        timestamp
+      }
     );
 
-    await set(stopRef, stopData);
+    const status = currentRoomData.status || {};
 
-    const statusRef = ref(
-      database,
-      "rooms/" + currentRoomId + "/status"
+    let lapCount = Number(
+      status.lapCount || 0
     );
 
-    await update(statusRef, {
-      lastStop: code,
-      updatedAt: timestamp
-    });
+    const nextIndex =
+      (STOP_CODES.indexOf(code) + 1) %
+      STOP_CODES.length;
 
-    lastCapturedCode = code;
+    const nextExpected =
+      STOP_CODES[nextIndex];
 
-    setCameraMessage(
-      code + " saved successfully!"
+    if (code === "STOP4") {
+      lapCount += 1;
+    }
+
+    await update(
+      ref(database, roomPath("status")),
+      {
+        lastStop: code,
+        nextExpected,
+        lapCount,
+        updatedAt: timestamp,
+        segmentStartedAt: timestamp
+      }
     );
 
-    console.log("Saved stop:", code);
+    lastAcceptedQr = code;
+
+    setText(
+      cameraMessage,
+      `${code} recorded. Next: ${nextExpected}.`
+    );
 
   } catch (error) {
-    console.error("Could not save stop:", error);
 
-    setCameraMessage(
-      "Error saving " + code + ": " + error.message
+    console.error(
+      "Could not save stop:",
+      error
     );
 
-    lastCapturedCode = null;
+    setText(
+      cameraMessage,
+      "Could not save " + code + ": " + error.message
+    );
 
   } finally {
+
     captureInProgress = false;
   }
 }
 
-// ==========================================
-// 13. QR CODE SCANNING
-// ==========================================
+/* Scan camera frames for QR codes. */
+function scanQrFrame() {
 
-const scanCanvas = document.createElement("canvas");
-const scanContext = scanCanvas.getContext("2d");
+  if (!scanning || !video?.videoWidth) {
+    return;
+  }
 
-function scanFrame() {
-  if (!scanning || !video) return;
+  scanCanvas.width = video.videoWidth;
 
-  if (
-    video.readyState >= video.HAVE_ENOUGH_DATA &&
-    video.videoWidth > 0
-  ) {
-    scanCanvas.width = video.videoWidth;
-    scanCanvas.height = video.videoHeight;
+  scanCanvas.height = video.videoHeight;
 
-    scanContext.drawImage(
-      video,
+  scanContext.drawImage(
+    video,
+    0,
+    0,
+    scanCanvas.width,
+    scanCanvas.height
+  );
+
+  if (typeof window.jsQR === "function") {
+
+    const imageData = scanContext.getImageData(
       0,
       0,
       scanCanvas.width,
       scanCanvas.height
     );
 
-    if (typeof window.jsQR === "function") {
-      const imageData = scanContext.getImageData(
-        0,
-        0,
-        scanCanvas.width,
-        scanCanvas.height
-      );
+    const result = window.jsQR(
+      imageData.data,
+      imageData.width,
+      imageData.height,
+      {
+        inversionAttempts: "attemptBoth"
+      }
+    );
 
-      const result = window.jsQR(
-        imageData.data,
-        imageData.width,
-        imageData.height,
-        {
-          inversionAttempts: "attemptBoth"
-        }
-      );
+    if (result?.data) {
 
-      if (result && result.data) {
-        const code = result.data.trim();
+      const code = result.data.trim().toUpperCase();
 
-        if (STOP_CODES.includes(code)) {
-          lastSeenTime = Date.now();
+      if (STOP_CODES.includes(code)) {
 
-          if (code !== lastDetectedCode) {
-            lastDetectedCode = code;
-            console.log("Detected QR:", code);
-          }
+        lastQrSeenAt = Date.now();
 
-          if (
-            code !== lastCapturedCode &&
-            !captureInProgress
-          ) {
-            saveStop(code);
-          }
+        if (
+          code !== lastAcceptedQr &&
+          code === getExpectedStop()
+        ) {
 
-        } else {
-          lastDetectedCode = null;
-        }
-
-      } else {
-        if (Date.now() - lastSeenTime > 700) {
-          lastDetectedCode = null;
-          lastCapturedCode = null;
+          saveStop(code);
         }
       }
 
-    } else {
-      setCameraMessage(
-        "QR scanner library is missing. Check that jsQR is loaded in index.html."
-      );
+    } else if (
+      Date.now() - lastQrSeenAt > 900
+    ) {
+
+      lastAcceptedQr = null;
     }
   }
 
-  animationFrame = requestAnimationFrame(scanFrame);
+  if (
+    Date.now() - lastCargoCheck >=
+    CARGO_CHECK_INTERVAL_MS
+  ) {
+
+    lastCargoCheck = Date.now();
+
+    checkCargo();
+  }
+
+  animationFrame = requestAnimationFrame(
+    scanQrFrame
+  );
 }
 
-// ==========================================
-// 14. START CAMERA
-// ==========================================
-
+/* Start the iPhone back camera. */
 async function startCamera() {
+
   if (isViewer) return;
 
   try {
+
     stopCamera();
 
     if (!navigator.mediaDevices?.getUserMedia) {
+
       throw new Error(
-        "Camera access requires HTTPS. Open the GitHub Pages website."
+        "Camera access requires HTTPS. Open the GitHub Pages site."
       );
     }
 
-    cameraStream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        facingMode: {
-          ideal: currentFacingMode
+    cameraStream =
+      await navigator.mediaDevices.getUserMedia({
+
+        video: {
+
+          facingMode: {
+            ideal: "environment"
+          },
+
+          width: {
+            ideal: 1280
+          },
+
+          height: {
+            ideal: 720
+          }
         },
-        width: {
-          ideal: 1280
-        },
-        height: {
-          ideal: 720
-        }
-      },
-      audio: false
-    });
+
+        audio: false
+      });
 
     video.srcObject = cameraStream;
 
@@ -658,191 +731,448 @@ async function startCamera() {
 
     scanning = true;
 
-    lastDetectedCode = null;
-    lastCapturedCode = null;
+    $("calibrateLoadedButton").disabled = false;
 
-    setText(cameraState, "Camera running");
-    setCameraMessage(
-      "Camera is scanning for STOP1, STOP2, STOP3, and STOP4."
+    $("calibrateUnloadedButton").disabled = false;
+
+    setText(
+      cameraState,
+      "Back camera running"
     );
 
-    scanFrame();
+    setText(
+      cameraMessage,
+      "Scanning QR codes and checking cargo. Calibrate LOADED and UNLOADED references below."
+    );
+
+    scanQrFrame();
 
   } catch (error) {
-    console.error("Camera error:", error);
 
-    setText(cameraState, "Camera error");
+    console.error(error);
 
-    setCameraMessage(
-      "Could not start camera: " + error.message
+    setText(
+      cameraState,
+      "Camera error"
+    );
+
+    setText(
+      cameraMessage,
+      error.message
     );
   }
 }
 
-// ==========================================
-// 15. STOP CAMERA
-// ==========================================
-
+/* Stop the camera. */
 function stopCamera() {
+
   scanning = false;
 
   if (animationFrame) {
     cancelAnimationFrame(animationFrame);
-    animationFrame = null;
   }
 
-  if (cameraStream) {
-    cameraStream.getTracks().forEach(track => {
-      track.stop();
-    });
+  animationFrame = null;
 
-    cameraStream = null;
-  }
+  cameraStream?.getTracks().forEach(
+    track => track.stop()
+  );
+
+  cameraStream = null;
 
   if (video) {
     video.srcObject = null;
   }
 
-  setText(cameraState, "Camera stopped");
+  $("calibrateLoadedButton").disabled = true;
+
+  $("calibrateUnloadedButton").disabled = true;
+
+  setText(
+    cameraState,
+    "Camera stopped"
+  );
 }
 
-// ==========================================
-// 16. BUTTON CONTROLS
-// ==========================================
+/* Measure the camera image in the cargo detection area. */
+function measureCargoFeature() {
 
-if (startButton) {
-  startButton.addEventListener("click", startCamera);
-}
+  if (!video?.videoWidth || !video?.videoHeight) {
+    return null;
+  }
 
-if (stopButton) {
-  stopButton.addEventListener("click", () => {
-    stopCamera();
+  const sx = Math.floor(
+    video.videoWidth * CARGO_ROI.x
+  );
 
-    setCameraMessage("Camera stopped.");
-  });
-}
+  const sy = Math.floor(
+    video.videoHeight * CARGO_ROI.y
+  );
 
-if (manualButton) {
-  manualButton.addEventListener("click", async () => {
-    if (isViewer) return;
+  const sw = Math.max(
+    1,
+    Math.floor(video.videoWidth * CARGO_ROI.width)
+  );
 
-    const nextStop = getNextStop();
+  const sh = Math.max(
+    1,
+    Math.floor(video.videoHeight * CARGO_ROI.height)
+  );
 
-    if (!nextStop) {
-      setCameraMessage("All four stops are completed.");
-      return;
+  cargoContext.drawImage(
+    video,
+    sx,
+    sy,
+    sw,
+    sh,
+    0,
+    0,
+    cargoCanvas.width,
+    cargoCanvas.height
+  );
+
+  const pixels = cargoContext.getImageData(
+    0,
+    0,
+    cargoCanvas.width,
+    cargoCanvas.height
+  ).data;
+
+  let white = 0;
+
+  let brightness = 0;
+
+  let count = 0;
+
+  for (let i = 0; i < pixels.length; i += 4) {
+
+    const r = pixels[i];
+
+    const g = pixels[i + 1];
+
+    const b = pixels[i + 2];
+
+    const max = Math.max(r, g, b);
+
+    const min = Math.min(r, g, b);
+
+    brightness += (r + g + b) / 3;
+
+    if (
+      r > 185 &&
+      g > 185 &&
+      b > 175 &&
+      (max - min) < 55
+    ) {
+      white++;
     }
 
-    if (!cameraStream) {
-      setCameraMessage("Start the camera before capturing.");
-      return;
-    }
+    count++;
+  }
 
-    await saveStop(nextStop);
-  });
+  return {
+    whiteRatio: white / count,
+    brightness: brightness / count / 255
+  };
 }
 
-// ==========================================
-// 17. RESET TRACKING SESSION
-// ==========================================
+/* Save calibration references on the controlling phone. */
+function loadCargoCalibration() {
 
-if (resetButton) {
-  resetButton.addEventListener("click", async () => {
-    if (isViewer) return;
+  try {
 
-    const confirmed = confirm(
-      "Are you sure you want to delete all four stops and photos?"
+    return JSON.parse(
+      localStorage.getItem("vexCargoCalibration") || "{}"
     );
 
-    if (!confirmed) return;
+  } catch {
 
-    try {
-      stopCamera();
-
-      const stopsRef = ref(
-        database,
-        "rooms/" + currentRoomId + "/stops"
-      );
-
-      await remove(stopsRef);
-
-      const statusRef = ref(
-        database,
-        "rooms/" + currentRoomId + "/status"
-      );
-
-      await set(statusRef, {
-        lastStop: "None",
-        updatedAt: Date.now()
-      });
-
-      lastDetectedCode = null;
-      lastCapturedCode = null;
-
-      setCameraMessage("Tracking session reset.");
-
-    } catch (error) {
-      console.error("Reset error:", error);
-
-      setCameraMessage(
-        "Could not reset: " + error.message
-      );
-    }
-  });
+    return {};
+  }
 }
 
-// ==========================================
-// 18. START THE APPLICATION
-// ==========================================
+function saveCargoCalibration() {
 
+  localStorage.setItem(
+    "vexCargoCalibration",
+    JSON.stringify(cargoCalibration)
+  );
+
+  updateCalibrationStatus();
+}
+
+function updateCalibrationStatus() {
+
+  const hasLoaded = !!cargoCalibration.loaded;
+
+  const hasUnloaded = !!cargoCalibration.unloaded;
+
+  setText(
+    calibrationStatus,
+
+    hasLoaded && hasUnloaded
+
+      ? "Both references saved on this phone. Cargo detection is active."
+
+      : `Calibration needed: ${hasLoaded ? "LOADED saved" : "LOADED missing"}; ${hasUnloaded ? "UNLOADED saved" : "UNLOADED missing"}.`
+  );
+}
+
+/* Capture a loaded or unloaded reference image. */
+function calibrateCargo(kind) {
+
+  const feature = measureCargoFeature();
+
+  if (!feature) {
+
+    setText(
+      calibrationStatus,
+      "Start the camera before calibrating."
+    );
+
+    return;
+  }
+
+  cargoCalibration[kind] = feature;
+
+  saveCargoCalibration();
+
+  setText(
+    cameraMessage,
+    `${kind.toUpperCase()} reference saved. Repeat with the other cargo condition.`
+  );
+}
+
+$("calibrateLoadedButton")?.addEventListener(
+  "click",
+  () => calibrateCargo("loaded")
+);
+
+$("calibrateUnloadedButton")?.addEventListener(
+  "click",
+  () => calibrateCargo("unloaded")
+);
+
+/* Compare the current camera image to the saved references. */
+function featureDistance(a, b) {
+
+  return Math.abs(
+    a.whiteRatio - b.whiteRatio
+  ) * 2.0 +
+
+  Math.abs(
+    a.brightness - b.brightness
+  ) * 0.35;
+}
+
+/* Automatically determine LOADED or UNLOADED. */
+async function checkCargo() {
+
+  if (
+    isViewer ||
+    !scanning ||
+    !cargoCalibration.loaded ||
+    !cargoCalibration.unloaded
+  ) {
+    return;
+  }
+
+  const current = measureCargoFeature();
+
+  if (!current) return;
+
+  const loadedDistance = featureDistance(
+    current,
+    cargoCalibration.loaded
+  );
+
+  const unloadedDistance = featureDistance(
+    current,
+    cargoCalibration.unloaded
+  );
+
+  const guess =
+    loadedDistance < unloadedDistance
+      ? "LOADED"
+      : "UNLOADED";
+
+  if (guess === pendingCargo) {
+
+    pendingCargoCount++;
+
+  } else {
+
+    pendingCargo = guess;
+
+    pendingCargoCount = 1;
+  }
+
+  if (
+    pendingCargoCount >= CARGO_STABLE_SAMPLES &&
+    currentRoomData.status?.cargoStatus !== guess
+  ) {
+
+    try {
+
+      await update(
+        ref(database, roomPath("status")),
+        {
+          cargoStatus: guess,
+          cargoUpdatedAt: Date.now(),
+          updatedAt: Date.now()
+        }
+      );
+
+      setText(
+        cameraMessage,
+        "Cargo detected: " + guess
+      );
+
+    } catch (error) {
+
+      console.error(
+        "Cargo status update failed:",
+        error
+      );
+    }
+  }
+}
+
+/* Camera buttons. */
+$("startButton")?.addEventListener(
+  "click",
+  startCamera
+);
+
+$("stopButton")?.addEventListener(
+  "click",
+  () => {
+
+    stopCamera();
+
+    setText(
+      cameraMessage,
+      "Camera stopped."
+    );
+  }
+);
+
+/* Manually capture the next checkpoint if needed. */
+$("manualButton")?.addEventListener(
+  "click",
+  async () => {
+
+    if (!cameraStream) {
+
+      setText(
+        cameraMessage,
+        "Start the camera before manual capture."
+      );
+
+      return;
+    }
+
+    const expected = getExpectedStop();
+
+    await saveStop(expected);
+  }
+);
+
+/* Reset the session. */
+$("resetButton")?.addEventListener(
+  "click",
+  async () => {
+
+    if (
+      isViewer ||
+      !confirm(
+        "Reset the lap count, stop progress, photos, and cargo status for this session?"
+      )
+    ) {
+      return;
+    }
+
+    try {
+
+      stopCamera();
+
+      await set(
+        ref(database, roomPath("stops")),
+        {}
+      );
+
+      await set(
+        ref(database, roomPath("status")),
+        {
+          lastStop: "None",
+          nextExpected: "STOP1",
+          lapCount: 0,
+          cargoStatus: "UNKNOWN",
+          updatedAt: Date.now(),
+          segmentStartedAt: null
+        }
+      );
+
+      lastAcceptedQr = null;
+
+      pendingCargo = null;
+
+      pendingCargoCount = 0;
+
+      setText(
+        cameraMessage,
+        "Session reset. Ready for STOP 1."
+      );
+
+    } catch (error) {
+
+      console.error(error);
+
+      setText(
+        cameraMessage,
+        "Reset failed: " + error.message
+      );
+    }
+  }
+);
+
+/* Start the application. */
 async function startApp() {
+
   try {
-    setText(connectionElement, "Connecting to Firebase...");
+
+    setText(
+      connectionElement,
+      "Connecting..."
+    );
 
     await signInAnonymously(auth);
 
     await initializeRoom();
 
-    console.log("VEX Tracker is ready.");
+    updateCalibrationStatus();
+
+    animateTrack();
+
+    console.log("VEX Tracker ready.");
 
   } catch (error) {
-    console.error("Application startup error:", error);
+
+    console.error(
+      "Application startup error:",
+      error
+    );
 
     setText(
       connectionElement,
-      "Firebase connection failed: " + error.message
+      "Firebase connection failed"
     );
 
-    setCameraMessage(
-      "Check your Firebase Authentication and Realtime Database settings."
+    setText(
+      cameraMessage,
+      "Check Firebase Anonymous Authentication and Realtime Database rules: " + error.message
     );
   }
 }
-
-// ==========================================
-// 19. SERVICE WORKER
-// ==========================================
-
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./service-worker.js")
-      .then(registration => {
-        console.log(
-          "Service worker registered:",
-          registration.scope
-        );
-      })
-      .catch(error => {
-        console.error(
-          "Service worker registration failed:",
-          error
-        );
-      });
-  });
-}
-
-// ==========================================
-// 20. RUN APP
-// ==========================================
 
 startApp();
