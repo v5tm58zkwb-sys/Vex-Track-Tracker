@@ -7,9 +7,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0f172a">
 
-<title>VEX Track Tracker V4.2</title>
+<title>VEX Track Tracker V4.3</title>
 
 <style>
+
 * {
     box-sizing: border-box;
 }
@@ -133,13 +134,18 @@ video {
 
 #roi {
     position: absolute;
-    left: 20%;
-    top: 38%;
-    width: 60%;
-    height: 55%;
-    border: 3px dashed #22c55e;
+    border: 3px dashed #f59e0b;
     pointer-events: none;
     display: none;
+    z-index: 2;
+}
+
+#markerBox {
+    position: absolute;
+    border: 3px solid #22c55e;
+    pointer-events: none;
+    display: none;
+    z-index: 3;
 }
 
 #cameraStatus {
@@ -170,12 +176,31 @@ video {
     color: #d97706;
 }
 
-input {
+input[type="text"] {
     width: 100%;
     border: 1px solid #cbd5e1;
     border-radius: 8px;
     padding: 12px;
     font-size: 13px;
+}
+
+input[type="range"] {
+    width: 100%;
+    accent-color: #2563eb;
+}
+
+.setting {
+    background: #f1f5f9;
+    padding: 10px;
+    border-radius: 8px;
+    margin-bottom: 10px;
+}
+
+.setting label {
+    display: block;
+    font-size: 13px;
+    font-weight: bold;
+    margin-bottom: 5px;
 }
 
 .track {
@@ -239,12 +264,47 @@ input {
     width: 0%;
     height: 100%;
     background: #2563eb;
-    transition: width .1s linear;
+}
+
+#redProgress {
+    width: 0%;
+    height: 100%;
+    background: #dc2626;
+}
+
+.diagnostics {
+    background: #0f172a;
+    color: #e2e8f0;
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 13px;
+    line-height: 1.7;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+#maskCanvas {
+    width: 100%;
+    max-height: 220px;
+    object-fit: contain;
+    background: black;
+    border-radius: 8px;
+}
+
+details {
+    margin-top: 15px;
+}
+
+summary {
+    font-weight: bold;
+    cursor: pointer;
+    padding: 8px 0;
 }
 
 [hidden] {
     display: none !important;
 }
+
 </style>
 </head>
 
@@ -255,7 +315,7 @@ input {
 <h1>VEX Track Tracker</h1>
 
 <div class="subtitle">
-    V4.2 — Improved Camera Detection
+    V4.3 — Red Marker Detection
 </div>
 
 <div id="viewerBanner">
@@ -279,7 +339,7 @@ input {
     </p>
 
     <p class="note" id="buildStatus">
-        Loading V4.2...
+        Loading V4.3...
     </p>
 
     <button id="retryConnection" class="secondary full">
@@ -341,15 +401,14 @@ input {
 
         <path
             id="trackPath"
-            d="M 65 45
-               L 35 75
-               L 35 175
-               L 65 205
-               L 295 205
-               L 325 175
-               L 325 75
-               L 295 45
-               Z"
+            d="M65 45
+               L35 75
+               L35 175
+               L65 205
+               L295 205
+               L325 175
+               L325 75
+               L295 45 Z"
             fill="#f8fafc"
             stroke="#334155"
             stroke-width="19"
@@ -357,22 +416,19 @@ input {
         />
 
         <path
-            d="M 65 45
-               L 35 75
-               L 35 175
-               L 65 205
-               L 295 205
-               L 325 175
-               L 325 75
-               L 295 45
-               Z"
+            d="M65 45
+               L35 75
+               L35 175
+               L65 205
+               L295 205
+               L325 175
+               L325 75
+               L295 45 Z"
             fill="none"
             stroke="white"
             stroke-width="2"
             stroke-dasharray="7 7"
         />
-
-        <!-- LEFT BRIDGE -->
 
         <rect x="19" y="100"
               width="32" height="50"
@@ -386,8 +442,6 @@ input {
             stroke="#fde68a"
             stroke-width="3"
         />
-
-        <!-- RIGHT BRIDGE -->
 
         <rect x="309" y="100"
               width="32" height="50"
@@ -424,8 +478,6 @@ input {
             Estimated Position
         </text>
 
-        <!-- FOUR CHECKPOINTS -->
-
         <g fill="#2563eb"
            stroke="white"
            stroke-width="2">
@@ -455,11 +507,10 @@ input {
 
         </g>
 
-        <!-- MOVING CAR -->
-
         <g id="car" transform="translate(65 45)">
 
-            <rect x="-12" y="-8"
+            <rect id="carBody"
+                  x="-12" y="-8"
                   width="24" height="16"
                   rx="4" fill="#dc2626"
                   stroke="white" stroke-width="2"/>
@@ -489,8 +540,10 @@ input {
     </svg>
 
     <p class="note">
-        QR codes confirm checkpoints.
-        Movement between checkpoints is estimated.
+        Green car = loaded.
+        Red car = unloaded.
+        Gray car = unknown.
+        Movement between QR checkpoints is estimated.
     </p>
 
 </section>
@@ -526,12 +579,12 @@ input {
     <div class="camera-wrap">
 
         <video id="video"
-               autoplay
-               muted
-               playsinline>
+               autoplay muted playsinline>
         </video>
 
         <div id="roi"></div>
+
+        <div id="markerBox"></div>
 
     </div>
 
@@ -560,24 +613,55 @@ input {
 
     </button>
 
-    <p class="note">
-        Rear camera: QR scanning and photos.
-        <br>
-        Front camera: cargo detection.
-        <br>
-        Both cameras receive additional stabilization time.
-    </p>
-
 </section>
 
-<section class="card" id="calibrationCard">
+<section class="card" id="cargoCard">
 
-    <h2>Cargo Detection Calibration</h2>
+    <h2>Red Marker Detection</h2>
+
+    <div class="stats">
+
+        <div class="stat">
+
+            <span class="label">Red Pixels</span>
+
+            <strong id="redPercent">0%</strong>
+
+        </div>
+
+        <div class="stat">
+
+            <span class="label">Largest Red Cluster</span>
+
+            <strong id="clusterPercent">0%</strong>
+
+        </div>
+
+        <div class="stat">
+
+            <span class="label">Marker Detected</span>
+
+            <strong id="markerDetected">NO</strong>
+
+        </div>
+
+        <div class="stat">
+
+            <span class="label">Confirmation</span>
+
+            <strong id="confirmation">0/5</strong>
+
+        </div>
+
+    </div>
+
+    <div class="progress">
+        <div id="redProgress"></div>
+    </div>
 
     <p class="note">
-        Mount the phone in its final position.
-        Calibrate both conditions before driving.
-        The green box shows the area analyzed for cargo.
+        The dashed box is the search area.
+        A solid green box appears around a valid red marker.
     </p>
 
     <div class="buttons">
@@ -592,18 +676,129 @@ input {
 
     </div>
 
-    <button id="clearCalibration"
-            class="secondary full">
-
-        Clear Calibration
-
-    </button>
-
     <p id="calibrationStatus" class="note">
-        Checking calibration...
+        Default red marker settings active.
     </p>
 
-    <p id="cargoReading" class="note"></p>
+    <button id="resetSettings" class="secondary full">
+        Reset Detection Settings
+    </button>
+
+    <details>
+
+        <summary>Advanced Detection Settings</summary>
+
+        <div class="setting">
+
+            <label>
+                Loaded Threshold:
+                <span id="loadedValue"></span>%
+            </label>
+
+            <input type="range"
+                   id="loadedSlider"
+                   min="3" max="60" step="1">
+
+        </div>
+
+        <div class="setting">
+
+            <label>
+                Unloaded Threshold:
+                <span id="unloadedValue"></span>%
+            </label>
+
+            <input type="range"
+                   id="unloadedSlider"
+                   min="0.5" max="25" step="0.5">
+
+        </div>
+
+        <div class="setting">
+
+            <label>
+                Red Sensitivity:
+                <span id="sensitivityValue"></span>
+            </label>
+
+            <input type="range"
+                   id="sensitivitySlider"
+                   min="10" max="50" step="1">
+
+        </div>
+
+        <div class="setting">
+
+            <label>
+                Search Area Left:
+                <span id="roiXValue"></span>%
+            </label>
+
+            <input type="range"
+                   id="roiXSlider"
+                   min="0" max="80" step="1">
+
+        </div>
+
+        <div class="setting">
+
+            <label>
+                Search Area Top:
+                <span id="roiYValue"></span>%
+            </label>
+
+            <input type="range"
+                   id="roiYSlider"
+                   min="0" max="80" step="1">
+
+        </div>
+
+        <div class="setting">
+
+            <label>
+                Search Area Width:
+                <span id="roiWValue"></span>%
+            </label>
+
+            <input type="range"
+                   id="roiWSlider"
+                   min="15" max="100" step="1">
+
+        </div>
+
+        <div class="setting">
+
+            <label>
+                Search Area Height:
+                <span id="roiHValue"></span>%
+            </label>
+
+            <input type="range"
+                   id="roiHSlider"
+                   min="15" max="100" step="1">
+
+        </div>
+
+        <p class="note">
+            Lower red sensitivity numbers detect
+            lighter and less saturated reds.
+            Higher numbers reject more background colors.
+        </p>
+
+        <h3>Red Detection Mask</h3>
+
+        <canvas id="maskCanvas"></canvas>
+
+        <p class="note">
+            White pixels represent detected red.
+            Black pixels represent everything else.
+        </p>
+
+        <div id="diagnostics" class="diagnostics">
+            Waiting for front camera.
+        </div>
+
+    </details>
 
 </section>
 
@@ -611,7 +806,7 @@ input {
 
     <h2>Live Viewer Link</h2>
 
-    <input id="viewerLink" readonly>
+    <input type="text" id="viewerLink" readonly>
 
     <div class="buttons" style="margin-top:10px">
 
@@ -639,43 +834,27 @@ input {
     <div class="photos">
 
         <div class="photo">
-
             <strong>STOP 1</strong>
-
             <img id="photo1" alt="No photo yet">
-
             <small id="time1">Not recorded</small>
-
         </div>
 
         <div class="photo">
-
             <strong>STOP 2</strong>
-
             <img id="photo2" alt="No photo yet">
-
             <small id="time2">Not recorded</small>
-
         </div>
 
         <div class="photo">
-
             <strong>STOP 3</strong>
-
             <img id="photo3" alt="No photo yet">
-
             <small id="time3">Not recorded</small>
-
         </div>
 
         <div class="photo">
-
             <strong>STOP 4</strong>
-
             <img id="photo4" alt="No photo yet">
-
             <small id="time4">Not recorded</small>
-
         </div>
 
     </div>
@@ -721,7 +900,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js";
 
 // ==================================================
-// ORIGINAL FIREBASE CONFIGURATION
+// ORIGINAL FIREBASE API KEY
 // ==================================================
 
 const firebaseConfig = {
@@ -745,24 +924,21 @@ const firebaseConfig = {
 };
 
 // ==================================================
-// NEW CAMERA TIMING SETTINGS
+// CAMERA SETTINGS
 // ==================================================
 
 const REAR_CAMERA_TIME = 4000;
-
 const FRONT_CAMERA_TIME = 2000;
 
 const CAMERA_RELEASE_TIME = 300;
-
 const CAMERA_STABILIZATION_TIME = 500;
 
 const QR_SCAN_INTERVAL = 100;
-
 const CARGO_SCAN_INTERVAL = 150;
 
 const QR_ABSENCE_TIME = 600;
 
-const CARGO_CONFIRMATIONS = 3;
+const CARGO_CONFIRMATIONS = 5;
 
 const TRAVEL_TIME = 5000;
 
@@ -778,16 +954,22 @@ const $ = id => document.getElementById(id);
 const sleep = ms =>
     new Promise(resolve => setTimeout(resolve, ms));
 
-const video = $("video");
+const clamp = (v, min, max) =>
+    Math.max(min, Math.min(max, v));
 
+const video = $("video");
 const canvas = $("canvas");
 
 const ctx = canvas.getContext("2d", {
     willReadFrequently: true
 });
 
+const maskCanvas = $("maskCanvas");
+
+const maskCtx = maskCanvas.getContext("2d");
+
 $("buildStatus").textContent =
-    "JavaScript V4.2 successfully loaded";
+    "JavaScript V4.3 successfully loaded";
 
 // ==================================================
 // SESSION AND VIEWER MODE
@@ -819,12 +1001,10 @@ if (!viewerMode) {
 const viewerURL = new URL(location.href);
 
 viewerURL.search = "";
-
 viewerURL.hash = "";
 
 viewerURL.searchParams.set("view", roomId);
-
-viewerURL.searchParams.set("v", "420");
+viewerURL.searchParams.set("v", "430");
 
 $("viewerLink").value = viewerURL.href;
 
@@ -834,14 +1014,10 @@ if (viewerMode) {
 
     [
         "cameraCard",
-        "calibrationCard",
+        "cargoCard",
         "shareCard",
         "resetCard"
-    ].forEach(id => {
-
-        $(id).hidden = true;
-
-    });
+    ].forEach(id => $(id).hidden = true);
 }
 
 // ==================================================
@@ -880,19 +1056,14 @@ let status = defaultStatus();
 let photos = {};
 
 let firebaseReady = false;
-
 let connecting = false;
-
 let databaseConnected = false;
 
 let roomRef;
-
 let db;
-
 let auth;
 
 let unsubscribeRoom;
-
 let unsubscribeConnection;
 
 let pendingWrite = Promise.resolve();
@@ -956,7 +1127,7 @@ async function connectFirebase() {
             } else {
 
                 await set(roomRef, {
-                    status: status
+                    status
                 });
             }
         }
@@ -1067,7 +1238,7 @@ function showFirebaseError(error) {
 
         String(error);
 
-    console.error("Firebase error:", error);
+    console.error(error);
 }
 
 function queueWrite(payload) {
@@ -1147,6 +1318,17 @@ function render() {
 
     $("activeCamera").textContent =
         status.activeCamera;
+
+    $("carBody").setAttribute(
+
+        "fill",
+
+        status.cargoStatus === "LOADED"
+            ? "#15803d"
+            : status.cargoStatus === "UNLOADED"
+                ? "#dc2626"
+                : "#64748b"
+    );
 
     $("lastUpdate").textContent =
 
@@ -1238,11 +1420,13 @@ function animateCar() {
 
             Date.now() - status.segmentStartedAt;
 
-        const progress = Math.min(
+        const progress = clamp(
 
-            0.92,
+            elapsed / TRAVEL_TIME,
 
-            Math.max(0, elapsed / TRAVEL_TIME)
+            0,
+
+            0.92
 
         );
 
@@ -1285,15 +1469,203 @@ function animateCar() {
 animateCar();
 
 // ==================================================
+// RED MARKER SETTINGS
+// ==================================================
+
+const SETTINGS_KEY = "vexRedMarkerSettingsV43";
+
+const defaultSettings = {
+
+    loadedThreshold: 20,
+
+    unloadedThreshold: 5,
+
+    sensitivity: 22,
+
+    roiX: 24,
+
+    roiY: 44,
+
+    roiW: 44,
+
+    roiH: 37,
+
+    loadedCalibration: null,
+
+    unloadedCalibration: null
+
+};
+
+let settings = { ...defaultSettings };
+
+try {
+
+    const saved = JSON.parse(
+
+        localStorage.getItem(SETTINGS_KEY) || "null"
+
+    );
+
+    if (saved) {
+
+        settings = {
+
+            ...defaultSettings,
+
+            ...saved
+
+        };
+    }
+
+} catch (error) {
+
+    console.warn("Settings could not be loaded.");
+}
+
+let cargoCandidate = null;
+let cargoVotes = 0;
+let lastCargoReadingAt = 0;
+
+function saveSettings() {
+
+    localStorage.setItem(
+
+        SETTINGS_KEY,
+
+        JSON.stringify(settings)
+
+    );
+}
+
+function resetCargoVotes() {
+
+    cargoCandidate = null;
+
+    cargoVotes = 0;
+
+    $("confirmation").textContent =
+
+        "0/" + CARGO_CONFIRMATIONS;
+}
+
+function getROI() {
+
+    const x = clamp(settings.roiX / 100, 0, 0.85);
+
+    const y = clamp(settings.roiY / 100, 0, 0.85);
+
+    return {
+
+        x,
+
+        y,
+
+        w: Math.min(
+            settings.roiW / 100,
+            1 - x
+        ),
+
+        h: Math.min(
+            settings.roiH / 100,
+            1 - y
+        )
+
+    };
+}
+
+function updateROI() {
+
+    const roi = getROI();
+
+    $("roi").style.left = roi.x * 100 + "%";
+
+    $("roi").style.top = roi.y * 100 + "%";
+
+    $("roi").style.width = roi.w * 100 + "%";
+
+    $("roi").style.height = roi.h * 100 + "%";
+}
+
+const settingControls = [
+
+    ["loadedSlider", "loadedValue", "loadedThreshold"],
+
+    ["unloadedSlider", "unloadedValue", "unloadedThreshold"],
+
+    ["sensitivitySlider", "sensitivityValue", "sensitivity"],
+
+    ["roiXSlider", "roiXValue", "roiX"],
+
+    ["roiYSlider", "roiYValue", "roiY"],
+
+    ["roiWSlider", "roiWValue", "roiW"],
+
+    ["roiHSlider", "roiHValue", "roiH"]
+
+];
+
+function refreshSettings() {
+
+    for (const [slider, label, key] of settingControls) {
+
+        $(slider).value = settings[key];
+
+        $(label).textContent = settings[key];
+    }
+
+    updateROI();
+
+    $("calibrationStatus").textContent =
+
+        "Loaded calibration: " +
+
+        (
+            settings.loadedCalibration === null
+                ? "Default"
+                : settings.loadedCalibration.toFixed(1) + "%"
+        ) +
+
+        " | Unloaded calibration: " +
+
+        (
+            settings.unloadedCalibration === null
+                ? "Default"
+                : settings.unloadedCalibration.toFixed(1) + "%"
+        );
+}
+
+for (const [slider, label, key] of settingControls) {
+
+    $(slider).oninput = () => {
+
+        settings[key] = Number($(slider).value);
+
+        settings.unloadedThreshold = Math.min(
+
+            settings.unloadedThreshold,
+
+            settings.loadedThreshold - 1
+
+        );
+
+        resetCargoVotes();
+
+        saveSettings();
+
+        refreshSettings();
+    };
+}
+
+refreshSettings();
+
+// ==================================================
 // CAMERA MANAGEMENT
 // ==================================================
 
 let stream = null;
-
 let cameraType = null;
 
 let running = false;
-
 let calibrating = false;
 
 let generation = 0;
@@ -1301,7 +1673,6 @@ let generation = 0;
 let cameraQueue = Promise.resolve();
 
 let rearMissingTime = 0;
-
 let lastRearScan = 0;
 
 function releaseCamera() {
@@ -1322,6 +1693,8 @@ function releaseCamera() {
     cameraType = null;
 
     $("roi").style.display = "none";
+
+    $("markerBox").style.display = "none";
 }
 
 function checkToken(token) {
@@ -1333,7 +1706,7 @@ function checkToken(token) {
 }
 
 // ==================================================
-// OPEN AND STABILIZE CAMERA
+// OPEN CAMERA
 // ==================================================
 
 function openCamera(type, token) {
@@ -1392,15 +1765,13 @@ function openCamera(type, token) {
 
             if (token !== generation) {
 
-                newStream.getTracks().forEach(track => {
+                newStream.getTracks().forEach(
 
-                    track.stop();
+                    track => track.stop()
 
-                });
-
-                throw new Error(
-                    "Camera operation cancelled"
                 );
+
+                throw new Error("Camera operation cancelled");
             }
 
             stream = newStream;
@@ -1423,9 +1794,7 @@ function openCamera(type, token) {
 
                 if (Date.now() - start > 6000) {
 
-                    throw new Error(
-                        "Camera preview did not start"
-                    );
+                    throw new Error("Camera preview did not start");
                 }
 
                 await sleep(50);
@@ -1443,6 +1812,8 @@ function openCamera(type, token) {
 
                     : "FRONT";
 
+            updateROI();
+
             $("roi").style.display =
 
                 type === "user"
@@ -1457,9 +1828,6 @@ function openCamera(type, token) {
 
             saveStatus();
 
-            // Give the camera extra time to focus
-            // and adjust exposure before detection.
-
             await sleep(CAMERA_STABILIZATION_TIME);
 
             checkToken(token);
@@ -1470,7 +1838,7 @@ function openCamera(type, token) {
 
                     ? "Rear camera — scanning QR codes"
 
-                    : "Front camera — detecting cargo";
+                    : "Front camera — detecting red marker";
 
         });
 
@@ -1493,6 +1861,8 @@ function stopTracking() {
 
     releaseCamera();
 
+    resetCargoVotes();
+
     status.activeCamera = "OFF";
 
     $("cameraStatus").textContent =
@@ -1507,10 +1877,6 @@ function stopTracking() {
 
     saveStatus();
 }
-
-// ==================================================
-// CAMERA COUNTDOWN DISPLAY
-// ==================================================
 
 function updateCountdown(type, start, duration) {
 
@@ -1532,16 +1898,9 @@ function updateCountdown(type, start, duration) {
 
         " seconds remaining";
 
-    const progress = Math.min(
-
-        100,
-
-        elapsed / duration * 100
-
-    );
-
     $("cameraProgress").style.width =
-        progress + "%";
+
+        Math.min(100, elapsed / duration * 100) + "%";
 
     $("cameraProgress").style.background =
 
@@ -1579,9 +1938,7 @@ async function startTracking() {
 
         while (running && token === generation) {
 
-            // ======================================
-            // REAR CAMERA: FOUR FULL SECONDS
-            // ======================================
+            // REAR CAMERA: QR CODES
 
             await openCamera("environment", token);
 
@@ -1614,20 +1971,15 @@ async function startTracking() {
                 await sleep(QR_SCAN_INTERVAL);
             }
 
-            if (!running || token !== generation) {
+            if (!running || token !== generation) break;
 
-                break;
-            }
-
-            // ======================================
-            // FRONT CAMERA: TWO FULL SECONDS
-            // ======================================
+            // FRONT CAMERA: RED MARKER
 
             await openCamera("user", token);
 
-            cargoCandidate = null;
+            resetCargoVotes();
 
-            cargoVotes = 0;
+            lastCargoReadingAt = 0;
 
             phaseStart = Date.now();
 
@@ -1671,7 +2023,7 @@ async function startTracking() {
 }
 
 // ==================================================
-// INDIVIDUAL CAMERA TESTING
+// INDIVIDUAL CAMERA TEST
 // ==================================================
 
 async function testCamera(type) {
@@ -1686,13 +2038,13 @@ async function testCamera(type) {
 
         lastRearScan = 0;
 
-        cargoCandidate = null;
+        lastCargoReadingAt = 0;
 
-        cargoVotes = 0;
+        resetCargoVotes();
 
         $("countdown").textContent =
 
-            "Manual camera test — no automatic switching";
+            "Manual camera test — no switching";
 
         while (
 
@@ -1730,10 +2082,10 @@ async function testCamera(type) {
 }
 
 // ==================================================
-// CAPTURE CAMERA IMAGE
+// CAPTURE IMAGE
 // ==================================================
 
-function captureFrame() {
+function captureFrame(maxSize = 960) {
 
     if (
 
@@ -1748,15 +2100,16 @@ function captureFrame() {
         return null;
     }
 
-    // Reduce analysis size for faster processing.
-
     const scale = Math.min(
 
         1,
 
-        960 / Math.max(
+        maxSize / Math.max(
+
             video.videoWidth,
+
             video.videoHeight
+
         )
 
     );
@@ -1801,7 +2154,7 @@ function captureFrame() {
 }
 
 // ==================================================
-// QR CODE SCANNING
+// QR CODE DETECTION
 // ==================================================
 
 function normalizeQR(value) {
@@ -1872,7 +2225,7 @@ function scanQR() {
 
         if (code === status.nextExpected) {
 
-            recordStop(code);
+            recordStop(code, true);
 
         } else if (
 
@@ -1921,10 +2274,10 @@ function scanQR() {
 }
 
 // ==================================================
-// RECORD CHECKPOINT AND LAP COUNT
+// RECORD CHECKPOINT
 // ==================================================
 
-function recordStop(code) {
+function recordStop(code, frameReady = false) {
 
     if (viewerMode) return;
 
@@ -1932,7 +2285,7 @@ function recordStop(code) {
 
     if (cameraType !== "environment") return;
 
-    if (!captureFrame()) return;
+    if (!frameReady && !captureFrame()) return;
 
     const index = STOPS.indexOf(code);
 
@@ -1946,15 +2299,13 @@ function recordStop(code) {
 
     );
 
-    const timestamp = Date.now();
-
     photos[code] = {
 
         code,
 
         photo,
 
-        timestamp
+        timestamp: Date.now()
 
     };
 
@@ -1979,10 +2330,27 @@ function recordStop(code) {
 
     if (code === "STOP4") {
 
-        // One completed lap after all four
-        // checkpoints have been passed in order.
-
         status.lapCount++;
+
+        // Handle unloading detected shortly before
+        // the STOP4 QR code was recorded.
+
+        if (
+
+            status.deliveryArmed &&
+
+            status.cargoStatus === "UNLOADED" &&
+
+            !status.deliveredThisLap
+
+        ) {
+
+            status.partsDelivered++;
+
+            status.deliveredThisLap = true;
+
+            status.deliveryArmed = false;
+        }
     }
 
     saveStatus({
@@ -2002,390 +2370,634 @@ function recordStop(code) {
 }
 
 // ==================================================
-// CARGO CALIBRATION
+// RED PIXEL CLASSIFICATION
 // ==================================================
 
-const CALIBRATION_KEY =
+function isRedPixel(r, g, b) {
 
-    "vexFrontCargoCalibrationV42";
+    const max = Math.max(r, g, b);
 
-let calibration = {
+    const min = Math.min(r, g, b);
 
-    loaded: null,
+    const difference = max - min;
 
-    unloaded: null
+    if (max < 55 || difference === 0) {
 
-};
+        return false;
+    }
 
-try {
+    const saturation = difference / max;
 
-    const saved = JSON.parse(
+    let hue;
 
-        localStorage.getItem(CALIBRATION_KEY) ||
+    if (max === r) {
 
-        "null"
+        hue = 60 * (((g - b) / difference) % 6);
+
+    } else if (max === g) {
+
+        hue = 60 * (((b - r) / difference) + 2);
+
+    } else {
+
+        hue = 60 * (((r - g) / difference) + 4);
+    }
+
+    if (hue < 0) hue += 360;
+
+    // Red hue wraps around zero degrees.
+    // Includes faded red and reddish-pink markers.
+
+    const redHue =
+
+        hue <= 24 ||
+
+        hue >= 338;
+
+    const redDominance =
+
+        r - Math.max(g, b);
+
+    return (
+
+        redHue &&
+
+        saturation >= 0.18 &&
+
+        redDominance >= settings.sensitivity &&
+
+        r >= 65
 
     );
-
-    if (saved) calibration = saved;
-
-} catch (error) {
-
-    console.warn("Calibration could not be loaded.");
 }
 
-let cargoCandidate = null;
-
-let cargoVotes = 0;
-
-function showCalibration() {
-
-    $("calibrationStatus").textContent =
-
-        "Loaded: " +
-
-        (calibration.loaded
-
-            ? "Calibrated"
-
-            : "Not calibrated") +
-
-        " | Unloaded: " +
-
-        (calibration.unloaded
-
-            ? "Calibrated"
-
-            : "Not calibrated");
-}
-
-showCalibration();
-
 // ==================================================
-// WHITE BLOCK IMAGE ANALYSIS
+// FIND LARGEST CONNECTED RED OBJECT
 // ==================================================
 
-function readCargoFeatures() {
+function largestComponent(mask, width, height) {
 
-    if (cameraType !== "user") return null;
+    const visited = new Uint8Array(mask.length);
 
-    const frame = captureFrame();
+    const queue = new Int32Array(mask.length);
 
-    if (!frame) return null;
+    let largest = null;
 
-    const width = frame.width;
+    for (let start = 0; start < mask.length; start++) {
 
-    const height = frame.height;
+        if (!mask[start] || visited[start]) continue;
 
-    // Fixed cargo detection area.
-    // Most of the background is ignored.
+        let head = 0;
+        let tail = 0;
 
-    const x0 = Math.floor(width * 0.20);
+        queue[tail++] = start;
 
-    const x1 = Math.floor(width * 0.80);
+        visited[start] = 1;
 
-    const y0 = Math.floor(height * 0.38);
+        let count = 0;
 
-    const y1 = Math.floor(height * 0.93);
+        let minX = width;
+        let minY = height;
 
-    let total = 0;
+        let maxX = 0;
+        let maxY = 0;
 
-    let white = 0;
+        let sumX = 0;
+        let sumY = 0;
 
-    let brightness = 0;
+        while (head < tail) {
 
-    for (let y = y0; y < y1; y += 3) {
+            const p = queue[head++];
 
-        for (let x = x0; x < x1; x += 3) {
+            const x = p % width;
 
-            const i = (y * width + x) * 4;
+            const y = Math.floor(p / width);
 
-            const r = frame.data[i];
+            count++;
 
-            const g = frame.data[i + 1];
+            sumX += x;
+            sumY += y;
 
-            const b = frame.data[i + 2];
+            minX = Math.min(minX, x);
+            maxX = Math.max(maxX, x);
 
-            const max = Math.max(r, g, b);
+            minY = Math.min(minY, y);
+            maxY = Math.max(maxY, y);
 
-            const min = Math.min(r, g, b);
+            // Eight-neighbor connectivity.
 
-            const isWhite =
+            for (let dy = -1; dy <= 1; dy++) {
 
-                r > 185 &&
+                for (let dx = -1; dx <= 1; dx++) {
 
-                g > 185 &&
+                    if (dx === 0 && dy === 0) continue;
 
-                b > 175 &&
+                    const nx = x + dx;
+                    const ny = y + dy;
 
-                max - min < 55;
+                    if (
 
-            if (isWhite) white++;
+                        nx < 0 ||
 
-            brightness +=
+                        ny < 0 ||
 
-                (r + g + b) / (3 * 255);
+                        nx >= width ||
 
-            total++;
+                        ny >= height
+
+                    ) continue;
+
+                    const next = ny * width + nx;
+
+                    if (
+
+                        mask[next] &&
+
+                        !visited[next]
+
+                    ) {
+
+                        visited[next] = 1;
+
+                        queue[tail++] = next;
+                    }
+                }
+            }
+        }
+
+        if (!largest || count > largest.count) {
+
+            largest = {
+
+                count,
+
+                minX,
+
+                minY,
+
+                maxX,
+
+                maxY,
+
+                centerX: sumX / count,
+
+                centerY: sumY / count
+
+            };
         }
     }
 
-    if (!total) return null;
+    return largest;
+}
+
+// ==================================================
+// RED MARKER IMAGE ANALYSIS
+// ==================================================
+
+function analyzeRedMarker() {
+
+    if (cameraType !== "user") return null;
+
+    // Reduced resolution makes connected-component
+    // detection fast enough for repeated phone scans.
+
+    const frame = captureFrame(480);
+
+    if (!frame) return null;
+
+    const roi = getROI();
+
+    const x0 = Math.floor(frame.width * roi.x);
+
+    const y0 = Math.floor(frame.height * roi.y);
+
+    const width = Math.max(
+
+        1,
+
+        Math.min(
+
+            frame.width - x0,
+
+            Math.floor(frame.width * roi.w)
+
+        )
+
+    );
+
+    const height = Math.max(
+
+        1,
+
+        Math.min(
+
+            frame.height - y0,
+
+            Math.floor(frame.height * roi.h)
+
+        )
+
+    );
+
+    const total = width * height;
+
+    const rawMask = new Uint8Array(total);
+
+    let redCount = 0;
+
+    let brightness = 0;
+
+    // STEP 1: Identify red pixels.
+
+    for (let y = 0; y < height; y++) {
+
+        for (let x = 0; x < width; x++) {
+
+            const source =
+
+                ((y0 + y) * frame.width + x0 + x) * 4;
+
+            const r = frame.data[source];
+
+            const g = frame.data[source + 1];
+
+            const b = frame.data[source + 2];
+
+            brightness += (r + g + b) / 3;
+
+            if (isRedPixel(r, g, b)) {
+
+                rawMask[y * width + x] = 1;
+
+                redCount++;
+            }
+        }
+    }
+
+    // STEP 2: Remove isolated noise and fill
+    // small holes in the red marker.
+
+    const cleanMask = new Uint8Array(total);
+
+    for (let y = 0; y < height; y++) {
+
+        for (let x = 0; x < width; x++) {
+
+            let neighbors = 0;
+
+            for (let dy = -1; dy <= 1; dy++) {
+
+                for (let dx = -1; dx <= 1; dx++) {
+
+                    const nx = x + dx;
+                    const ny = y + dy;
+
+                    if (
+
+                        nx < 0 ||
+
+                        ny < 0 ||
+
+                        nx >= width ||
+
+                        ny >= height
+
+                    ) continue;
+
+                    neighbors +=
+
+                        rawMask[ny * width + nx];
+                }
+            }
+
+            if (neighbors >= 5) {
+
+                cleanMask[y * width + x] = 1;
+            }
+        }
+    }
+
+    // STEP 3: Find the largest connected red cluster.
+
+    const cluster = largestComponent(
+
+        cleanMask,
+
+        width,
+
+        height
+
+    );
+
+    const redPercent = redCount / total * 100;
+
+    let clusterPercent = 0;
+
+    let aspectRatio = 0;
+
+    let fillRatio = 0;
+
+    let concentration = 0;
+
+    let shapeValid = false;
+
+    let markerBounds = null;
+
+    if (cluster) {
+
+        const boxWidth =
+
+            cluster.maxX - cluster.minX + 1;
+
+        const boxHeight =
+
+            cluster.maxY - cluster.minY + 1;
+
+        clusterPercent =
+
+            cluster.count / total * 100;
+
+        aspectRatio = boxWidth / boxHeight;
+
+        fillRatio =
+
+            cluster.count / (boxWidth * boxHeight);
+
+        concentration =
+
+            cluster.count / Math.max(1, redCount);
+
+        const centerX = cluster.centerX / width;
+
+        const centerY = cluster.centerY / height;
+
+        // Broad shape tolerance because the marker
+        // is hand drawn and may appear oval.
+
+        shapeValid =
+
+            aspectRatio >= 0.45 &&
+
+            aspectRatio <= 2.2 &&
+
+            fillRatio >= 0.40 &&
+
+            concentration >= 0.55 &&
+
+            centerX >= 0.12 &&
+
+            centerX <= 0.88 &&
+
+            centerY >= 0.12 &&
+
+            centerY <= 0.88;
+
+        markerBounds = {
+
+            x: (x0 + cluster.minX) / frame.width,
+
+            y: (y0 + cluster.minY) / frame.height,
+
+            w: boxWidth / frame.width,
+
+            h: boxHeight / frame.height
+
+        };
+    }
+
+    const averageBrightness = brightness / total;
+
+    const imageValid =
+
+        averageBrightness >= 25 &&
+
+        averageBrightness <= 248;
+
+    // STEP 4: Classify cargo.
+
+    let candidate = "UNCERTAIN";
+
+    if (imageValid) {
+
+        if (
+
+            clusterPercent >= settings.loadedThreshold &&
+
+            shapeValid
+
+        ) {
+
+            candidate = "LOADED";
+
+        } else if (
+
+            redPercent <= settings.unloadedThreshold &&
+
+            clusterPercent <= settings.unloadedThreshold
+
+        ) {
+
+            candidate = "UNLOADED";
+        }
+    }
 
     return {
 
-        whiteRatio: white / total,
+        redPercent,
 
-        brightness: brightness / total
+        clusterPercent,
+
+        aspectRatio,
+
+        fillRatio,
+
+        concentration,
+
+        averageBrightness,
+
+        imageValid,
+
+        shapeValid,
+
+        candidate,
+
+        markerBounds,
+
+        mask: cleanMask,
+
+        maskWidth: width,
+
+        maskHeight: height
 
     };
 }
 
 // ==================================================
-// CALIBRATE LOADED AND UNLOADED
+// DISPLAY RED DETECTION RESULTS
 // ==================================================
 
-async function calibrateCargo(type) {
+function displayRedReading(reading) {
 
-    if (viewerMode || calibrating) return;
+    $("redPercent").textContent =
 
-    stopTracking();
+        reading.redPercent.toFixed(1) + "%";
 
-    calibrating = true;
+    $("clusterPercent").textContent =
 
-    const token = ++generation;
+        reading.clusterPercent.toFixed(1) + "%";
 
-    $("calibrationStatus").textContent =
+    $("redProgress").style.width =
 
-        "Calibrating " + type + "...";
+        Math.min(100, reading.redPercent) + "%";
 
-    try {
+    const detected =
 
-        await openCamera("user", token);
+        reading.candidate === "LOADED";
 
-        // Additional stabilization for calibration.
+    $("markerDetected").textContent =
 
-        await sleep(1000);
+        detected ? "YES" : "NO";
 
-        checkToken(token);
+    $("markerDetected").style.color =
 
-        const samples = [];
+        detected ? "#15803d" : "#dc2626";
 
-        for (let i = 0; i < 15; i++) {
+    $("roi").style.borderColor =
 
-            checkToken(token);
+        reading.candidate === "LOADED"
 
-            const sample = readCargoFeatures();
+            ? "#22c55e"
 
-            if (sample) {
+            : reading.candidate === "UNLOADED"
 
-                samples.push(sample);
-            }
+                ? "#ef4444"
 
-            $("calibrationStatus").textContent =
+                : "#f59e0b";
 
-                "Calibrating " + type +
+    if (detected && reading.markerBounds) {
 
-                ": " + (i + 1) + " / 15";
+        const b = reading.markerBounds;
 
-            await sleep(150);
-        }
+        $("markerBox").style.display = "block";
 
-        if (samples.length < 10) {
+        $("markerBox").style.left = b.x * 100 + "%";
 
-            throw new Error(
-                "Not enough camera samples captured"
-            );
-        }
+        $("markerBox").style.top = b.y * 100 + "%";
 
-        calibration[type] = {
+        $("markerBox").style.width = b.w * 100 + "%";
 
-            whiteRatio:
+        $("markerBox").style.height = b.h * 100 + "%";
 
-                samples.reduce(
+    } else {
 
-                    (sum, s) => sum + s.whiteRatio,
-
-                    0
-
-                ) / samples.length,
-
-            brightness:
-
-                samples.reduce(
-
-                    (sum, s) => sum + s.brightness,
-
-                    0
-
-                ) / samples.length
-
-        };
-
-        localStorage.setItem(
-
-            CALIBRATION_KEY,
-
-            JSON.stringify(calibration)
-
-        );
-
-        cargoVotes = 0;
-
-        cargoCandidate = null;
-
-        status.cargoStatus = "UNKNOWN";
-
-        saveStatus();
-
-        showCalibration();
-
-        if (calibration.loaded && calibration.unloaded) {
-
-            const separation = featureDistance(
-
-                calibration.loaded,
-
-                calibration.unloaded
-
-            );
-
-            if (separation < 0.07) {
-
-                $("calibrationStatus").textContent +=
-
-                    " — Warning: loaded and unloaded look too similar. Recalibrate.";
-            }
-        }
-
-    } catch (error) {
-
-        if (token === generation) {
-
-            $("calibrationStatus").textContent =
-
-                "Calibration error: " + error.message;
-        }
-
-    } finally {
-
-        if (token === generation) {
-
-            calibrating = false;
-
-            releaseCamera();
-
-            status.activeCamera = "OFF";
-
-            $("cameraStatus").textContent =
-
-                "Calibration ended. Check calibration status.";
-
-            saveStatus();
-        }
+        $("markerBox").style.display = "none";
     }
-}
 
-function featureDistance(a, b) {
+    $("diagnostics").textContent =
 
-    return (
+        "Red pixels: " +
 
-        Math.abs(a.whiteRatio - b.whiteRatio) * 2 +
+        reading.redPercent.toFixed(1) + "%\n" +
 
-        Math.abs(a.brightness - b.brightness) * 0.35
+        "Largest cluster: " +
+
+        reading.clusterPercent.toFixed(1) + "%\n" +
+
+        "Shape ratio: " +
+
+        reading.aspectRatio.toFixed(2) + "\n" +
+
+        "Shape fill: " +
+
+        (reading.fillRatio * 100).toFixed(1) + "%\n" +
+
+        "Red concentration: " +
+
+        (reading.concentration * 100).toFixed(1) + "%\n" +
+
+        "Brightness: " +
+
+        reading.averageBrightness.toFixed(1) + "\n" +
+
+        "Shape valid: " +
+
+        (reading.shapeValid ? "YES" : "NO") + "\n" +
+
+        "Image valid: " +
+
+        (reading.imageValid ? "YES" : "NO") + "\n" +
+
+        "Candidate: " +
+
+        reading.candidate;
+
+    // Draw the binary red detection mask.
+
+    maskCanvas.width = reading.maskWidth;
+
+    maskCanvas.height = reading.maskHeight;
+
+    const image = maskCtx.createImageData(
+
+        reading.maskWidth,
+
+        reading.maskHeight
 
     );
+
+    for (let i = 0; i < reading.mask.length; i++) {
+
+        const value = reading.mask[i] ? 255 : 0;
+
+        image.data[i * 4] = value;
+
+        image.data[i * 4 + 1] = value;
+
+        image.data[i * 4 + 2] = value;
+
+        image.data[i * 4 + 3] = 255;
+    }
+
+    maskCtx.putImageData(image, 0, 0);
 }
 
 // ==================================================
-// AUTOMATIC CARGO DETECTION
+// TEMPORAL CARGO CONFIRMATION
 // ==================================================
 
 function detectCargo() {
 
-    const reading = readCargoFeatures();
+    const now = Date.now();
+
+    if (now - lastCargoReadingAt < 100) return;
+
+    lastCargoReadingAt = now;
+
+    const reading = analyzeRedMarker();
 
     if (!reading) return;
 
-    $("cargoReading").textContent =
+    displayRedReading(reading);
 
-        "White area: " +
+    if (reading.candidate === "UNCERTAIN") {
 
-        (reading.whiteRatio * 100).toFixed(1) +
-
-        "%";
-
-    if (!calibration.loaded || !calibration.unloaded) {
-
-        $("cargoReading").textContent +=
-
-            " — Calibrate both conditions first.";
+        resetCargoVotes();
 
         return;
     }
 
-    const loadedDistance = featureDistance(
-
-        reading,
-
-        calibration.loaded
-
-    );
-
-    const unloadedDistance = featureDistance(
-
-        reading,
-
-        calibration.unloaded
-
-    );
-
-    // Avoid changing status when the image
-    // does not clearly match either condition.
-
-    if (
-
-        Math.abs(loadedDistance - unloadedDistance)
-
-        < 0.035
-
-    ) {
-
-        cargoCandidate = null;
-
-        cargoVotes = 0;
-
-        $("cargoReading").textContent +=
-
-            " — Uncertain reading";
-
-        return;
-    }
-
-    const detected =
-
-        loadedDistance < unloadedDistance
-
-            ? "LOADED"
-
-            : "UNLOADED";
-
-    if (detected === cargoCandidate) {
+    if (reading.candidate === cargoCandidate) {
 
         cargoVotes++;
 
     } else {
 
-        cargoCandidate = detected;
+        cargoCandidate = reading.candidate;
 
         cargoVotes = 1;
     }
 
-    $("cargoReading").textContent +=
-
-        " | Candidate: " + detected +
-
-        " | Confirmation: " +
+    $("confirmation").textContent =
 
         Math.min(cargoVotes, CARGO_CONFIRMATIONS) +
 
@@ -2393,25 +3005,29 @@ function detectCargo() {
 
     if (cargoVotes < CARGO_CONFIRMATIONS) return;
 
+    const detected = cargoCandidate;
+
     if (detected === status.cargoStatus) return;
 
     const previous = status.cargoStatus;
 
     status.cargoStatus = detected;
 
+    // Arm the delivery counter when the part
+    // is confirmed loaded during the delivery route.
+
     if (
 
         detected === "LOADED" &&
 
-        status.lastStop === "STOP1"
+        ["STOP1", "STOP2", "STOP3"].includes(status.lastStop)
 
     ) {
 
         status.deliveryArmed = true;
     }
 
-    // Count one delivery when the cargo changes
-    // from loaded to unloaded at STOP4.
+    // Count only one delivery at STOP4.
 
     if (
 
@@ -2437,6 +3053,242 @@ function detectCargo() {
     }
 
     saveStatus();
+}
+
+// ==================================================
+// RED MARKER CALIBRATION
+// ==================================================
+
+function median(values) {
+
+    const sorted = [...values].sort((a, b) => a - b);
+
+    const middle = Math.floor(sorted.length / 2);
+
+    return sorted.length % 2
+
+        ? sorted[middle]
+
+        : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+async function calibrateCargo(type) {
+
+    if (viewerMode || calibrating) return;
+
+    stopTracking();
+
+    calibrating = true;
+
+    const token = ++generation;
+
+    $("calibrationStatus").textContent =
+
+        "Calibrating " + type + "...";
+
+    try {
+
+        await openCamera("user", token);
+
+        await sleep(1000);
+
+        checkToken(token);
+
+        const samples = [];
+
+        const rawSamples = [];
+
+        for (let i = 0; i < 20; i++) {
+
+            checkToken(token);
+
+            const reading = analyzeRedMarker();
+
+            if (reading && reading.imageValid) {
+
+                displayRedReading(reading);
+
+                if (
+
+                    type === "unloaded" ||
+
+                    reading.shapeValid
+
+                ) {
+
+                    samples.push(reading.clusterPercent);
+
+                    rawSamples.push(reading.redPercent);
+                }
+            }
+
+            $("calibrationStatus").textContent =
+
+                "Calibrating " + type +
+
+                ": " + (i + 1) + "/20";
+
+            await sleep(150);
+        }
+
+        if (samples.length < 12) {
+
+            throw new Error(
+
+                "Not enough valid readings. Check the marker and detection area."
+
+            );
+        }
+
+        const measured = median(samples);
+
+        if (type === "loaded") {
+
+            if (measured < 5) {
+
+                throw new Error(
+
+                    "Red marker too small or not detected. Adjust the search area or sensitivity."
+
+                );
+            }
+
+            settings.loadedCalibration = measured;
+
+        } else {
+
+            settings.unloadedCalibration =
+
+                median(rawSamples);
+        }
+
+        // Automatically set separate thresholds
+        // between loaded and unloaded measurements.
+
+        if (
+
+            settings.loadedCalibration !== null &&
+
+            settings.unloadedCalibration !== null
+
+        ) {
+
+            const low = settings.unloadedCalibration;
+
+            const high = settings.loadedCalibration;
+
+            const separation = high - low;
+
+            if (separation < 8) {
+
+                settings[type + "Calibration"] = null;
+
+                saveSettings();
+
+                throw new Error(
+
+                    "Loaded and unloaded readings are too similar. Adjust the detection area and recalibrate."
+
+                );
+            }
+
+            settings.loadedThreshold =
+
+                clamp(
+
+                    Math.round(low + separation * 0.55),
+
+                    3,
+
+                    60
+
+                );
+
+            settings.unloadedThreshold =
+
+                clamp(
+
+                    Math.round(
+
+                        (low + separation * 0.20) * 2
+
+                    ) / 2,
+
+                    0.5,
+
+                    25
+
+                );
+
+        } else if (type === "loaded") {
+
+            settings.loadedThreshold =
+
+                clamp(Math.round(measured * 0.55), 3, 60);
+
+        } else {
+
+            settings.unloadedThreshold =
+
+                clamp(
+
+                    Math.round(
+
+                        (settings.unloadedCalibration + 2) * 2
+
+                    ) / 2,
+
+                    0.5,
+
+                    25
+
+                );
+        }
+
+        settings.unloadedThreshold = Math.min(
+
+            settings.unloadedThreshold,
+
+            settings.loadedThreshold - 1
+
+        );
+
+        saveSettings();
+
+        resetCargoVotes();
+
+        status.cargoStatus = "UNKNOWN";
+
+        saveStatus();
+
+        refreshSettings();
+
+    } catch (error) {
+
+        if (token === generation) {
+
+            $("calibrationStatus").textContent =
+
+                "Calibration error: " + error.message;
+        }
+
+    } finally {
+
+        if (token === generation) {
+
+            calibrating = false;
+
+            releaseCamera();
+
+            status.activeCamera = "OFF";
+
+            $("cameraStatus").textContent =
+
+                "Calibration ended. Check calibration results.";
+
+            saveStatus();
+        }
+    }
 }
 
 // ==================================================
@@ -2537,10 +3389,10 @@ async function shareViewerLink() {
 }
 
 // ==================================================
-// RESET TRACKING SESSION
+// RESET SESSION
 // ==================================================
 
-async function resetSession() {
+function resetSession() {
 
     if (viewerMode) return;
 
@@ -2556,9 +3408,7 @@ async function resetSession() {
 
     photos = {};
 
-    cargoCandidate = null;
-
-    cargoVotes = 0;
+    resetCargoVotes();
 
     rearMissingTime = 0;
 
@@ -2580,7 +3430,7 @@ async function resetSession() {
 }
 
 // ==================================================
-// BUTTON CONTROLS
+// BUTTONS
 // ==================================================
 
 $("startButton").onclick = startTracking;
@@ -2605,29 +3455,21 @@ $("calibrateUnloaded").onclick =
 
     () => calibrateCargo("unloaded");
 
-$("clearCalibration").onclick = () => {
+$("resetSettings").onclick = () => {
 
     stopTracking();
 
-    calibration = {
+    settings = { ...defaultSettings };
 
-        loaded: null,
+    saveSettings();
 
-        unloaded: null
+    resetCargoVotes();
 
-    };
-
-    localStorage.removeItem(CALIBRATION_KEY);
-
-    cargoCandidate = null;
-
-    cargoVotes = 0;
+    refreshSettings();
 
     status.cargoStatus = "UNKNOWN";
 
     saveStatus();
-
-    showCalibration();
 };
 
 $("copyLink").onclick = copyViewerLink;
