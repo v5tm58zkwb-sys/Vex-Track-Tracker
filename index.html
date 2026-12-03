@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0f172a">
 
-<title>VEX Track Tracker V4.1</title>
+<title>VEX Track Tracker V4.2</title>
 
 <style>
 * {
@@ -16,7 +16,7 @@
 
 body {
     margin: 0;
-    padding: 18px;
+    padding: 16px;
     background: #eef2f7;
     color: #0f172a;
     font-family: -apple-system, BlinkMacSystemFont, Arial, sans-serif;
@@ -29,8 +29,8 @@ main {
 
 h1 {
     text-align: center;
-    font-size: 25px;
-    margin-bottom: 6px;
+    font-size: 26px;
+    margin-bottom: 5px;
 }
 
 .subtitle {
@@ -67,7 +67,7 @@ h2 {
 
 .stat strong {
     display: block;
-    font-size: 25px;
+    font-size: 23px;
     margin-top: 7px;
 }
 
@@ -122,10 +122,8 @@ button:disabled {
 
 video {
     width: 100%;
-    background: #000;
+    background: black;
     border-radius: 12px;
-    max-height: 330px;
-    object-fit: contain;
     display: block;
 }
 
@@ -160,15 +158,15 @@ video {
     overflow-wrap: anywhere;
 }
 
-#cargoStatus.loaded {
+.loaded {
     color: #15803d;
 }
 
-#cargoStatus.unloaded {
+.unloaded {
     color: #dc2626;
 }
 
-#cargoStatus.unknown {
+.unknown {
     color: #d97706;
 }
 
@@ -228,6 +226,22 @@ input {
     display: none;
 }
 
+.progress {
+    width: 100%;
+    height: 12px;
+    background: #e2e8f0;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-top: 10px;
+}
+
+#cameraProgress {
+    width: 0%;
+    height: 100%;
+    background: #2563eb;
+    transition: width .1s linear;
+}
+
 [hidden] {
     display: none !important;
 }
@@ -239,33 +253,43 @@ input {
 <main>
 
 <h1>VEX Track Tracker</h1>
-<div class="subtitle">V4.1 — Automatic Camera Switching</div>
+
+<div class="subtitle">
+    V4.2 — Improved Camera Detection
+</div>
 
 <div id="viewerBanner">
     LIVE VIEWER MODE
 </div>
 
 <section class="card">
+
     <h2>System Connection</h2>
 
-    <p>Firebase: <span id="connection">Connecting...</span></p>
+    <p>
+        Firebase:
+        <span id="connection">Connecting...</span>
+    </p>
 
     <div id="firebaseError"></div>
 
     <p class="note">
-        Last update: <span id="lastUpdate">Not recorded</span>
+        Last update:
+        <span id="lastUpdate">Not recorded</span>
     </p>
 
     <p class="note" id="buildStatus">
-        Loading JavaScript V4.1...
+        Loading V4.2...
     </p>
 
     <button id="retryConnection" class="secondary full">
         Retry Firebase Connection
     </button>
+
 </section>
 
 <section class="card">
+
     <h2>Live Tracking Status</h2>
 
     <div class="stats">
@@ -292,7 +316,9 @@ input {
 
         <div class="stat">
             <span class="label">Cargo Status</span>
-            <strong id="cargoStatus" class="unknown">UNKNOWN</strong>
+            <strong id="cargoStatus" class="unknown">
+                UNKNOWN
+            </strong>
         </div>
 
         <div class="stat">
@@ -301,6 +327,7 @@ input {
         </div>
 
     </div>
+
 </section>
 
 <section class="card">
@@ -309,7 +336,8 @@ input {
 
     <svg class="track" viewBox="0 0 360 250">
 
-        <rect width="360" height="250" rx="12" fill="#e2e8f0"/>
+        <rect width="360" height="250"
+              rx="12" fill="#e2e8f0"/>
 
         <path
             id="trackPath"
@@ -344,70 +372,124 @@ input {
             stroke-dasharray="7 7"
         />
 
-        <!-- Left bridge -->
-        <rect x="19" y="100" width="32" height="50"
+        <!-- LEFT BRIDGE -->
+
+        <rect x="19" y="100"
+              width="32" height="50"
               rx="4" fill="#a16207"/>
 
-        <path d="M 22 110 H 48 M 22 120 H 48
-                 M 22 130 H 48 M 22 140 H 48"
-              stroke="#fde68a" stroke-width="3"/>
+        <path
+            d="M22 110 H48
+               M22 120 H48
+               M22 130 H48
+               M22 140 H48"
+            stroke="#fde68a"
+            stroke-width="3"
+        />
 
-        <!-- Right bridge -->
-        <rect x="309" y="100" width="32" height="50"
+        <!-- RIGHT BRIDGE -->
+
+        <rect x="309" y="100"
+              width="32" height="50"
               rx="4" fill="#a16207"/>
 
-        <path d="M 312 110 H 338 M 312 120 H 338
-                 M 312 130 H 338 M 312 140 H 338"
-              stroke="#fde68a" stroke-width="3"/>
+        <path
+            d="M312 110 H338
+               M312 120 H338
+               M312 130 H338
+               M312 140 H338"
+            stroke="#fde68a"
+            stroke-width="3"
+        />
 
-        <text x="180" y="110" text-anchor="middle"
-              font-size="17" font-weight="bold" fill="#334155">
+        <text x="180" y="110"
+              text-anchor="middle"
+              font-size="17"
+              font-weight="bold"
+              fill="#334155">
             VEX TRACK
         </text>
 
-        <text x="180" y="135" text-anchor="middle"
-              font-size="12" fill="#64748b">
+        <text x="180" y="135"
+              text-anchor="middle"
+              font-size="12"
+              fill="#64748b">
             Counterclockwise
         </text>
 
-        <text x="180" y="160" text-anchor="middle"
-              font-size="12" fill="#64748b">
-            Estimated position
+        <text x="180" y="160"
+              text-anchor="middle"
+              font-size="12"
+              fill="#64748b">
+            Estimated Position
         </text>
 
-        <!-- Stops -->
-        <g fill="#2563eb" stroke="white" stroke-width="2">
+        <!-- FOUR CHECKPOINTS -->
+
+        <g fill="#2563eb"
+           stroke="white"
+           stroke-width="2">
+
             <circle cx="65" cy="45" r="11"/>
             <circle cx="65" cy="205" r="11"/>
             <circle cx="295" cy="205" r="11"/>
             <circle cx="295" cy="45" r="11"/>
+
         </g>
 
-        <g font-size="11" font-weight="bold" fill="#0f172a">
-            <text x="65" y="23" text-anchor="middle">STOP 1</text>
-            <text x="65" y="232" text-anchor="middle">STOP 2</text>
-            <text x="295" y="232" text-anchor="middle">STOP 3</text>
-            <text x="295" y="23" text-anchor="middle">STOP 4</text>
+        <g font-size="11"
+           font-weight="bold"
+           fill="#0f172a">
+
+            <text x="65" y="23"
+                  text-anchor="middle">STOP 1</text>
+
+            <text x="65" y="232"
+                  text-anchor="middle">STOP 2</text>
+
+            <text x="295" y="232"
+                  text-anchor="middle">STOP 3</text>
+
+            <text x="295" y="23"
+                  text-anchor="middle">STOP 4</text>
+
         </g>
 
-        <!-- Car -->
+        <!-- MOVING CAR -->
+
         <g id="car" transform="translate(65 45)">
-            <rect x="-12" y="-8" width="24" height="16"
-                  rx="4" fill="#dc2626" stroke="white" stroke-width="2"/>
 
-            <rect x="-7" y="-5" width="9" height="10"
+            <rect x="-12" y="-8"
+                  width="24" height="16"
+                  rx="4" fill="#dc2626"
+                  stroke="white" stroke-width="2"/>
+
+            <rect x="-7" y="-5"
+                  width="9" height="10"
                   rx="2" fill="#bfdbfe"/>
 
-            <rect x="-9" y="-11" width="6" height="4" rx="1" fill="#111827"/>
-            <rect x="3" y="-11" width="6" height="4" rx="1" fill="#111827"/>
-            <rect x="-9" y="7" width="6" height="4" rx="1" fill="#111827"/>
-            <rect x="3" y="7" width="6" height="4" rx="1" fill="#111827"/>
+            <rect x="-9" y="-11"
+                  width="6" height="4"
+                  rx="1" fill="#111827"/>
+
+            <rect x="3" y="-11"
+                  width="6" height="4"
+                  rx="1" fill="#111827"/>
+
+            <rect x="-9" y="7"
+                  width="6" height="4"
+                  rx="1" fill="#111827"/>
+
+            <rect x="3" y="7"
+                  width="6" height="4"
+                  rx="1" fill="#111827"/>
+
         </g>
 
     </svg>
 
     <p class="note">
-        The car's exact checkpoint is confirmed by QR scanning.
+        QR codes confirm checkpoints.
         Movement between checkpoints is estimated.
     </p>
 
@@ -418,35 +500,72 @@ input {
     <h2>Automatic Camera Controls</h2>
 
     <div class="buttons">
-        <button id="startButton">Start Tracking</button>
-        <button id="stopButton" class="secondary">Stop Tracking</button>
+
+        <button id="startButton">
+            Start Tracking
+        </button>
+
+        <button id="stopButton" class="secondary">
+            Stop Tracking
+        </button>
+
     </div>
 
     <div class="buttons">
-        <button id="testRear" class="secondary">Test Rear Camera</button>
-        <button id="testFront" class="secondary">Test Front Camera</button>
+
+        <button id="testRear" class="secondary">
+            Test Rear Camera
+        </button>
+
+        <button id="testFront" class="secondary">
+            Test Front Camera
+        </button>
+
     </div>
 
     <div class="camera-wrap">
-        <video id="video" autoplay muted playsinline></video>
+
+        <video id="video"
+               autoplay
+               muted
+               playsinline>
+        </video>
+
         <div id="roi"></div>
+
     </div>
 
     <canvas id="canvas" hidden></canvas>
 
-    <div id="cameraStatus">Cameras stopped.</div>
+    <div class="progress">
+        <div id="cameraProgress"></div>
+    </div>
 
-    <div class="note" id="qrStatus">
+    <div id="cameraStatus">
+        Cameras stopped.
+    </div>
+
+    <div id="countdown" class="note">
+        Rear: 4 seconds | Front: 2 seconds
+    </div>
+
+    <div id="qrStatus" class="note">
         Waiting for QR code.
     </div>
 
-    <button id="manualCapture" class="secondary full">
+    <button id="manualCapture"
+            class="secondary full">
+
         Manually Capture Next Stop
+
     </button>
 
     <p class="note">
-        Rear camera: QR scanning and photos.<br>
-        Front camera: cargo block detection.
+        Rear camera: QR scanning and photos.
+        <br>
+        Front camera: cargo detection.
+        <br>
+        Both cameras receive additional stabilization time.
     </p>
 
 </section>
@@ -456,8 +575,9 @@ input {
     <h2>Cargo Detection Calibration</h2>
 
     <p class="note">
-        Use the front camera with the phone mounted in its final
-        position. Calibrate both cargo conditions before driving.
+        Mount the phone in its final position.
+        Calibrate both conditions before driving.
+        The green box shows the area analyzed for cargo.
     </p>
 
     <div class="buttons">
@@ -472,12 +592,15 @@ input {
 
     </div>
 
-    <button id="clearCalibration" class="secondary full">
+    <button id="clearCalibration"
+            class="secondary full">
+
         Clear Calibration
+
     </button>
 
     <p id="calibrationStatus" class="note">
-        Checking saved calibration...
+        Checking calibration...
     </p>
 
     <p id="cargoReading" class="note"></p>
@@ -491,13 +614,20 @@ input {
     <input id="viewerLink" readonly>
 
     <div class="buttons" style="margin-top:10px">
-        <button id="copyLink">Copy Viewer Link</button>
-        <button id="shareLink" class="secondary">Share Link</button>
+
+        <button id="copyLink">
+            Copy Viewer Link
+        </button>
+
+        <button id="shareLink" class="secondary">
+            Share Link
+        </button>
+
     </div>
 
     <p class="note">
-        Open this link on another phone or computer to watch
-        the car's status, photos, cargo and completed laps.
+        Open this link on another phone or computer
+        to watch live tracking, cargo, photos and laps.
     </p>
 
 </section>
@@ -509,27 +639,43 @@ input {
     <div class="photos">
 
         <div class="photo">
+
             <strong>STOP 1</strong>
+
             <img id="photo1" alt="No photo yet">
+
             <small id="time1">Not recorded</small>
+
         </div>
 
         <div class="photo">
+
             <strong>STOP 2</strong>
+
             <img id="photo2" alt="No photo yet">
+
             <small id="time2">Not recorded</small>
+
         </div>
 
         <div class="photo">
+
             <strong>STOP 3</strong>
+
             <img id="photo3" alt="No photo yet">
+
             <small id="time3">Not recorded</small>
+
         </div>
 
         <div class="photo">
+
             <strong>STOP 4</strong>
+
             <img id="photo4" alt="No photo yet">
+
             <small id="time4">Not recorded</small>
+
         </div>
 
     </div>
@@ -537,9 +683,13 @@ input {
 </section>
 
 <section class="card" id="resetCard">
+
     <button id="resetButton" class="red full">
+
         Reset Entire Tracking Session
+
     </button>
+
 </section>
 
 </main>
@@ -571,29 +721,49 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js";
 
 // ==================================================
-// ORIGINAL FIREBASE API KEY
+// ORIGINAL FIREBASE CONFIGURATION
 // ==================================================
 
 const firebaseConfig = {
+
     apiKey: "AIzaSyAznsW3cB8xo_76Mb2KJoLg1e4n_7C4Qm0",
+
     authDomain: "vex-tracker-cd912.firebaseapp.com",
+
     databaseURL: "https://vex-tracker-cd912-default-rtdb.firebaseio.com",
+
     projectId: "vex-tracker-cd912",
+
     storageBucket: "vex-tracker-cd912.firebasestorage.app",
+
     messagingSenderId: "630495882859",
+
     appId: "1:630495882859:web:4b289b20ef394877ea8b2e",
+
     measurementId: "G-CHDB89VHKK"
+
 };
 
 // ==================================================
-// SETTINGS
+// NEW CAMERA TIMING SETTINGS
 // ==================================================
 
-const CAMERA_TIME = 1000;
-const CAMERA_RELEASE_TIME = 150;
+const REAR_CAMERA_TIME = 4000;
+
+const FRONT_CAMERA_TIME = 2000;
+
+const CAMERA_RELEASE_TIME = 300;
+
+const CAMERA_STABILIZATION_TIME = 500;
+
 const QR_SCAN_INTERVAL = 100;
+
+const CARGO_SCAN_INTERVAL = 150;
+
 const QR_ABSENCE_TIME = 600;
+
 const CARGO_CONFIRMATIONS = 3;
+
 const TRAVEL_TIME = 5000;
 
 const STOPS = [
@@ -609,6 +779,7 @@ const sleep = ms =>
     new Promise(resolve => setTimeout(resolve, ms));
 
 const video = $("video");
+
 const canvas = $("canvas");
 
 const ctx = canvas.getContext("2d", {
@@ -616,7 +787,7 @@ const ctx = canvas.getContext("2d", {
 });
 
 $("buildStatus").textContent =
-    "JavaScript V4.1 successfully loaded";
+    "JavaScript V4.2 successfully loaded";
 
 // ==================================================
 // SESSION AND VIEWER MODE
@@ -635,6 +806,7 @@ if (!viewerMode) {
     roomId = localStorage.getItem("vexTrackerRoom");
 
     if (!roomId) {
+
         roomId = crypto.randomUUID().replaceAll("-", "");
 
         localStorage.setItem(
@@ -647,10 +819,12 @@ if (!viewerMode) {
 const viewerURL = new URL(location.href);
 
 viewerURL.search = "";
+
 viewerURL.hash = "";
 
 viewerURL.searchParams.set("view", roomId);
-viewerURL.searchParams.set("v", "410");
+
+viewerURL.searchParams.set("v", "420");
 
 $("viewerLink").value = viewerURL.href;
 
@@ -663,7 +837,11 @@ if (viewerMode) {
         "calibrationCard",
         "shareCard",
         "resetCard"
-    ].forEach(id => $(id).hidden = true);
+    ].forEach(id => {
+
+        $(id).hidden = true;
+
+    });
 }
 
 // ==================================================
@@ -671,17 +849,29 @@ if (viewerMode) {
 // ==================================================
 
 function defaultStatus() {
+
     return {
+
         lastStop: "None",
+
         nextExpected: "STOP1",
+
         lapCount: 0,
+
         partsDelivered: 0,
+
         cargoStatus: "UNKNOWN",
+
         activeCamera: "OFF",
+
         updatedAt: Date.now(),
+
         segmentStartedAt: null,
+
         deliveryArmed: false,
+
         deliveredThisLap: false
+
     };
 }
 
@@ -690,14 +880,19 @@ let status = defaultStatus();
 let photos = {};
 
 let firebaseReady = false;
+
 let connecting = false;
+
 let databaseConnected = false;
 
 let roomRef;
+
 let db;
+
 let auth;
 
 let unsubscribeRoom;
+
 let unsubscribeConnection;
 
 let pendingWrite = Promise.resolve();
@@ -713,7 +908,9 @@ async function connectFirebase() {
     connecting = true;
 
     $("connection").textContent = "Connecting...";
+
     $("connection").style.color = "#d97706";
+
     $("firebaseError").textContent = "";
 
     try {
@@ -723,12 +920,14 @@ async function connectFirebase() {
             const app = initializeApp(firebaseConfig);
 
             auth = getAuth(app);
+
             db = getDatabase(app);
         }
 
         await auth.authStateReady();
 
         if (!auth.currentUser) {
+
             await signInAnonymously(auth);
         }
 
@@ -743,8 +942,11 @@ async function connectFirebase() {
                 const data = snapshot.val();
 
                 status = {
+
                     ...defaultStatus(),
+
                     ...(data.status || {})
+
                 };
 
                 photos = data.stops || {};
@@ -762,17 +964,22 @@ async function connectFirebase() {
         firebaseReady = true;
 
         $("connection").textContent = "Authenticated";
+
         $("connection").style.color = "#15803d";
 
         if (unsubscribeConnection) {
+
             unsubscribeConnection();
         }
 
         unsubscribeConnection = onValue(
+
             ref(db, ".info/connected"),
+
             snapshot => {
 
-                databaseConnected = snapshot.val() === true;
+                databaseConnected =
+                    snapshot.val() === true;
 
                 $("connection").textContent =
                     databaseConnected
@@ -788,10 +995,15 @@ async function connectFirebase() {
 
         if (viewerMode) {
 
-            if (unsubscribeRoom) unsubscribeRoom();
+            if (unsubscribeRoom) {
+
+                unsubscribeRoom();
+            }
 
             unsubscribeRoom = onValue(
+
                 roomRef,
+
                 snapshot => {
 
                     const data = snapshot.val();
@@ -799,7 +1011,7 @@ async function connectFirebase() {
                     if (!data) {
 
                         $("firebaseError").textContent =
-                            "Waiting for the tracking phone.";
+                            "Waiting for tracking phone.";
 
                         return;
                     }
@@ -807,18 +1019,23 @@ async function connectFirebase() {
                     $("firebaseError").textContent = "";
 
                     status = {
+
                         ...defaultStatus(),
+
                         ...(data.status || {})
+
                     };
 
                     photos = data.stops || {};
 
                     render();
                 },
+
                 showFirebaseError
             );
 
         } else {
+
             saveStatus();
         }
 
@@ -839,10 +1056,16 @@ async function connectFirebase() {
 function showFirebaseError(error) {
 
     $("connection").textContent = "Connection failed";
+
     $("connection").style.color = "#dc2626";
 
     $("firebaseError").textContent =
-        error.code || error.message || String(error);
+
+        error.code ||
+
+        error.message ||
+
+        String(error);
 
     console.error("Firebase error:", error);
 }
@@ -852,8 +1075,11 @@ function queueWrite(payload) {
     if (!firebaseReady || viewerMode) return;
 
     pendingWrite = pendingWrite
+
         .catch(() => {})
+
         .then(() => update(roomRef, payload))
+
         .catch(showFirebaseError);
 }
 
@@ -864,13 +1090,16 @@ function saveStatus(extra = {}) {
     render();
 
     queueWrite({
+
         status: { ...status },
+
         ...extra
+
     });
 }
 
 // ==================================================
-// DISPLAY
+// DISPLAY TRACKING INFORMATION
 // ==================================================
 
 function render() {
@@ -878,16 +1107,24 @@ function render() {
     let position = status.lastStop;
 
     if (position === "None") {
+
         position = "Waiting";
     }
 
     if (
+
         status.segmentStartedAt &&
+
         status.lastStop !== "None"
+
     ) {
+
         position =
+
             status.lastStop.replace("STOP", "") +
+
             " → " +
+
             status.nextExpected.replace("STOP", "");
     }
 
@@ -912,8 +1149,13 @@ function render() {
         status.activeCamera;
 
     $("lastUpdate").textContent =
+
         status.updatedAt
-            ? new Date(status.updatedAt).toLocaleTimeString()
+
+            ? new Date(
+                status.updatedAt
+              ).toLocaleTimeString()
+
             : "Not recorded";
 
     for (let i = 1; i <= 4; i++) {
@@ -922,12 +1164,21 @@ function render() {
 
         if (data && data.photo) {
 
-            if ($("photo" + i).getAttribute("src") !== data.photo) {
+            if (
+
+                $("photo" + i).getAttribute("src")
+                !== data.photo
+
+            ) {
+
                 $("photo" + i).src = data.photo;
             }
 
             $("time" + i).textContent =
-                new Date(data.timestamp).toLocaleTimeString();
+
+                new Date(
+                    data.timestamp
+                ).toLocaleTimeString();
 
         } else {
 
@@ -940,7 +1191,7 @@ function render() {
 }
 
 // ==================================================
-// TRACK MAP ANIMATION
+// MOVING TRACK MAP
 // ==================================================
 
 const trackPath = $("trackPath");
@@ -954,10 +1205,15 @@ const shortSide = diagonal * 2 + 100;
 const longSide = 230;
 
 const stopDistances = [
+
     0,
+
     shortSide,
+
     shortSide + longSide,
+
     shortSide * 2 + longSide
+
 ];
 
 function animateCar() {
@@ -971,38 +1227,56 @@ function animateCar() {
     if (status.segmentStartedAt) {
 
         const nextDistance =
+
             index === 3
+
                 ? totalLength
+
                 : stopDistances[index + 1];
 
         const elapsed =
+
             Date.now() - status.segmentStartedAt;
 
         const progress = Math.min(
+
             0.92,
+
             Math.max(0, elapsed / TRAVEL_TIME)
+
         );
 
         distance +=
+
             (nextDistance - distance) * progress;
     }
 
     const point = trackPath.getPointAtLength(
+
         distance % totalLength
+
     );
 
     const nextPoint = trackPath.getPointAtLength(
+
         (distance + 2) % totalLength
+
     );
 
     const angle = Math.atan2(
+
         nextPoint.y - point.y,
+
         nextPoint.x - point.x
+
     ) * 180 / Math.PI;
 
     $("car").setAttribute(
+
         "transform",
+
         `translate(${point.x} ${point.y}) rotate(${angle})`
+
     );
 
     requestAnimationFrame(animateCar);
@@ -1015,78 +1289,118 @@ animateCar();
 // ==================================================
 
 let stream = null;
+
 let cameraType = null;
 
 let running = false;
+
 let calibrating = false;
+
 let generation = 0;
 
 let cameraQueue = Promise.resolve();
 
-let lastQRSeen = 0;
 let rearMissingTime = 0;
+
 let lastRearScan = 0;
 
 function releaseCamera() {
 
     if (stream) {
 
-        stream.getTracks().forEach(
-            track => track.stop()
-        );
+        stream.getTracks().forEach(track => {
+
+            track.stop();
+
+        });
     }
 
     stream = null;
+
     video.srcObject = null;
+
     cameraType = null;
 
     $("roi").style.display = "none";
 }
 
+function checkToken(token) {
+
+    if (token !== generation) {
+
+        throw new Error("Camera operation cancelled");
+    }
+}
+
+// ==================================================
+// OPEN AND STABILIZE CAMERA
+// ==================================================
+
 function openCamera(type, token) {
 
     const task = cameraQueue
+
         .catch(() => {})
+
         .then(async () => {
 
-            if (token !== generation) {
-                throw new Error("Camera operation cancelled");
-            }
+            checkToken(token);
 
             releaseCamera();
 
+            $("cameraStatus").textContent =
+
+                type === "environment"
+
+                    ? "Opening rear camera..."
+
+                    : "Opening front camera...";
+
+            $("cameraProgress").style.width = "0%";
+
             await sleep(CAMERA_RELEASE_TIME);
 
-            if (token !== generation) {
-                throw new Error("Camera operation cancelled");
-            }
+            checkToken(token);
 
             const newStream =
+
                 await navigator.mediaDevices.getUserMedia({
+
                     audio: false,
+
                     video: {
+
                         facingMode: {
                             exact: type
                         },
+
                         width: {
-                            ideal: 640
+                            ideal: 1280
                         },
+
                         height: {
-                            ideal: 480
+                            ideal: 720
                         },
+
                         frameRate: {
-                            ideal: 15
+                            ideal: 30
                         }
+
                     }
+
                 });
 
             if (token !== generation) {
 
-                newStream.getTracks().forEach(
-                    track => track.stop()
-                );
+                newStream.getTracks().forEach(track => {
 
-                throw new Error("Camera operation cancelled");
+                    track.stop();
+
+                });
+
+                throw new Error(
+                    "Camera operation cancelled"
+                );
             }
 
             stream = newStream;
@@ -1098,38 +1412,66 @@ function openCamera(type, token) {
             const start = Date.now();
 
             while (
+
                 video.readyState < 2 ||
+
                 !video.videoWidth
+
             ) {
 
-                if (
-                    Date.now() - start > 5000 ||
-                    token !== generation
-                ) {
-                    throw new Error("Camera preview did not start");
+                checkToken(token);
+
+                if (Date.now() - start > 6000) {
+
+                    throw new Error(
+                        "Camera preview did not start"
+                    );
                 }
 
                 await sleep(50);
             }
 
+            checkToken(token);
+
             cameraType = type;
 
             status.activeCamera =
+
                 type === "environment"
+
                     ? "REAR"
+
                     : "FRONT";
 
             $("roi").style.display =
+
                 type === "user"
+
                     ? "block"
+
                     : "none";
 
             $("cameraStatus").textContent =
-                type === "environment"
-                    ? "Rear camera — scanning QR codes"
-                    : "Front camera — detecting cargo";
+
+                "Stabilizing camera...";
 
             saveStatus();
+
+            // Give the camera extra time to focus
+            // and adjust exposure before detection.
+
+            await sleep(CAMERA_STABILIZATION_TIME);
+
+            checkToken(token);
+
+            $("cameraStatus").textContent =
+
+                type === "environment"
+
+                    ? "Rear camera — scanning QR codes"
+
+                    : "Front camera — detecting cargo";
+
         });
 
     cameraQueue = task;
@@ -1137,9 +1479,14 @@ function openCamera(type, token) {
     return task;
 }
 
+// ==================================================
+// STOP TRACKING
+// ==================================================
+
 function stopTracking() {
 
     running = false;
+
     calibrating = false;
 
     generation++;
@@ -1151,10 +1498,63 @@ function stopTracking() {
     $("cameraStatus").textContent =
         "Cameras stopped.";
 
+    $("countdown").textContent =
+        "Rear: 4 seconds | Front: 2 seconds";
+
+    $("cameraProgress").style.width = "0%";
+
     $("startButton").disabled = false;
 
     saveStatus();
 }
+
+// ==================================================
+// CAMERA COUNTDOWN DISPLAY
+// ==================================================
+
+function updateCountdown(type, start, duration) {
+
+    const elapsed = Date.now() - start;
+
+    const remaining = Math.max(
+
+        0,
+
+        duration - elapsed
+
+    );
+
+    $("countdown").textContent =
+
+        type + " camera: " +
+
+        (remaining / 1000).toFixed(1) +
+
+        " seconds remaining";
+
+    const progress = Math.min(
+
+        100,
+
+        elapsed / duration * 100
+
+    );
+
+    $("cameraProgress").style.width =
+        progress + "%";
+
+    $("cameraProgress").style.background =
+
+        type === "Rear"
+
+            ? "#2563eb"
+
+            : "#15803d";
+}
+
+// ==================================================
+// AUTOMATIC CAMERA SWITCHING
+// ==================================================
 
 async function startTracking() {
 
@@ -1163,6 +1563,7 @@ async function startTracking() {
     if (!navigator.mediaDevices?.getUserMedia) {
 
         $("cameraStatus").textContent =
+
             "Camera unavailable. Open the HTTPS app in Safari.";
 
         return;
@@ -1178,7 +1579,10 @@ async function startTracking() {
 
         while (running && token === generation) {
 
-            // REAR CAMERA
+            // ======================================
+            // REAR CAMERA: FOUR FULL SECONDS
+            // ======================================
+
             await openCamera("environment", token);
 
             lastRearScan = 0;
@@ -1186,32 +1590,70 @@ async function startTracking() {
             let phaseStart = Date.now();
 
             while (
+
                 running &&
+
                 token === generation &&
-                Date.now() - phaseStart < CAMERA_TIME
+
+                Date.now() - phaseStart < REAR_CAMERA_TIME
+
             ) {
 
                 scanQR();
 
+                updateCountdown(
+
+                    "Rear",
+
+                    phaseStart,
+
+                    REAR_CAMERA_TIME
+
+                );
+
                 await sleep(QR_SCAN_INTERVAL);
             }
 
-            if (!running || token !== generation) break;
+            if (!running || token !== generation) {
 
-            // FRONT CAMERA
+                break;
+            }
+
+            // ======================================
+            // FRONT CAMERA: TWO FULL SECONDS
+            // ======================================
+
             await openCamera("user", token);
+
+            cargoCandidate = null;
+
+            cargoVotes = 0;
 
             phaseStart = Date.now();
 
             while (
+
                 running &&
+
                 token === generation &&
-                Date.now() - phaseStart < CAMERA_TIME
+
+                Date.now() - phaseStart < FRONT_CAMERA_TIME
+
             ) {
 
                 detectCargo();
 
-                await sleep(150);
+                updateCountdown(
+
+                    "Front",
+
+                    phaseStart,
+
+                    FRONT_CAMERA_TIME
+
+                );
+
+                await sleep(CARGO_SCAN_INTERVAL);
             }
         }
 
@@ -1222,10 +1664,15 @@ async function startTracking() {
             stopTracking();
 
             $("cameraStatus").textContent =
+
                 "Camera error: " + error.message;
         }
     }
 }
+
+// ==================================================
+// INDIVIDUAL CAMERA TESTING
+// ==================================================
 
 async function testCamera(type) {
 
@@ -1237,15 +1684,32 @@ async function testCamera(type) {
 
         await openCamera(type, token);
 
+        lastRearScan = 0;
+
+        cargoCandidate = null;
+
+        cargoVotes = 0;
+
+        $("countdown").textContent =
+
+            "Manual camera test — no automatic switching";
+
         while (
+
             token === generation &&
+
             !running &&
+
             !calibrating
+
         ) {
 
             if (type === "user") {
+
                 detectCargo();
+
             } else {
+
                 scanQR();
             }
 
@@ -1259,41 +1723,80 @@ async function testCamera(type) {
             stopTracking();
 
             $("cameraStatus").textContent =
+
                 "Camera error: " + error.message;
         }
     }
 }
 
 // ==================================================
-// CAPTURE CAMERA FRAME
+// CAPTURE CAMERA IMAGE
 // ==================================================
 
 function captureFrame() {
 
     if (
+
         video.readyState < 2 ||
+
         !video.videoWidth ||
+
         !video.videoHeight
+
     ) {
+
         return null;
     }
 
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    // Reduce analysis size for faster processing.
+
+    const scale = Math.min(
+
+        1,
+
+        960 / Math.max(
+            video.videoWidth,
+            video.videoHeight
+        )
+
+    );
+
+    canvas.width = Math.round(
+
+        video.videoWidth * scale
+
+    );
+
+    canvas.height = Math.round(
+
+        video.videoHeight * scale
+
+    );
 
     ctx.drawImage(
+
         video,
+
         0,
+
         0,
+
         canvas.width,
+
         canvas.height
+
     );
 
     return ctx.getImageData(
+
         0,
+
         0,
+
         canvas.width,
+
         canvas.height
+
     );
 }
 
@@ -1304,8 +1807,11 @@ function captureFrame() {
 function normalizeQR(value) {
 
     return String(value)
+
         .trim()
+
         .toUpperCase()
+
         .replace(/[\s_-]/g, "");
 }
 
@@ -1320,6 +1826,7 @@ function scanQR() {
     if (typeof window.jsQR !== "function") {
 
         $("qrStatus").textContent =
+
             "QR library failed to load.";
 
         return;
@@ -1328,31 +1835,39 @@ function scanQR() {
     const now = Date.now();
 
     const delta = lastRearScan
+
         ? Math.min(200, now - lastRearScan)
+
         : 0;
 
     lastRearScan = now;
 
     const result = window.jsQR(
+
         frame.data,
+
         frame.width,
+
         frame.height,
+
         {
             inversionAttempts: "attemptBoth"
         }
+
     );
 
     const code = result
+
         ? normalizeQR(result.data)
+
         : "";
 
     if (STOPS.includes(code)) {
 
-        lastQRSeen = now;
-
         rearMissingTime = 0;
 
         $("qrStatus").textContent =
+
             "Detected: " + code;
 
         if (code === status.nextExpected) {
@@ -1360,13 +1875,24 @@ function scanQR() {
             recordStop(code);
 
         } else if (
+
             code === status.lastStop &&
+
             status.segmentStartedAt
+
         ) {
 
             status.segmentStartedAt = null;
 
             saveStatus();
+
+        } else if (code !== status.lastStop) {
+
+            $("qrStatus").textContent =
+
+                "Detected " + code +
+
+                " — expecting " + status.nextExpected;
         }
 
     } else {
@@ -1374,12 +1900,17 @@ function scanQR() {
         rearMissingTime += delta;
 
         $("qrStatus").textContent =
+
             "Scanning for " + status.nextExpected;
 
         if (
+
             status.lastStop !== "None" &&
+
             !status.segmentStartedAt &&
+
             rearMissingTime >= QR_ABSENCE_TIME
+
         ) {
 
             status.segmentStartedAt = now;
@@ -1408,21 +1939,29 @@ function recordStop(code) {
     if (index < 0) return;
 
     const photo = canvas.toDataURL(
+
         "image/jpeg",
+
         0.65
+
     );
 
     const timestamp = Date.now();
 
     photos[code] = {
+
         code,
+
         photo,
+
         timestamp
+
     };
 
     status.lastStop = code;
 
     status.nextExpected =
+
         STOPS[(index + 1) % 4];
 
     status.segmentStartedAt = null;
@@ -1432,6 +1971,7 @@ function recordStop(code) {
     if (code === "STOP1") {
 
         status.deliveryArmed =
+
             status.cargoStatus === "LOADED";
 
         status.deliveredThisLap = false;
@@ -1439,35 +1979,24 @@ function recordStop(code) {
 
     if (code === "STOP4") {
 
-        // A lap counts only after STOP1, STOP2,
-        // STOP3 and STOP4 have been recorded in order.
+        // One completed lap after all four
+        // checkpoints have been passed in order.
 
         status.lapCount++;
-
-        // Handle cargo removal detected just before
-        // the STOP4 QR scan.
-
-        if (
-            status.deliveryArmed &&
-            status.cargoStatus === "UNLOADED" &&
-            !status.deliveredThisLap
-        ) {
-
-            status.partsDelivered++;
-
-            status.deliveredThisLap = true;
-            status.deliveryArmed = false;
-        }
     }
 
     saveStatus({
+
         ["stops/" + code]: photos[code]
+
     });
 
     $("qrStatus").textContent =
+
         code + " recorded successfully.";
 
     if (navigator.vibrate) {
+
         navigator.vibrate(100);
     }
 }
@@ -1477,17 +2006,25 @@ function recordStop(code) {
 // ==================================================
 
 const CALIBRATION_KEY =
-    "vexFrontCargoCalibrationV4";
+
+    "vexFrontCargoCalibrationV42";
 
 let calibration = {
+
     loaded: null,
+
     unloaded: null
+
 };
 
 try {
 
     const saved = JSON.parse(
-        localStorage.getItem(CALIBRATION_KEY) || "null"
+
+        localStorage.getItem(CALIBRATION_KEY) ||
+
+        "null"
+
     );
 
     if (saved) calibration = saved;
@@ -1498,21 +2035,34 @@ try {
 }
 
 let cargoCandidate = null;
+
 let cargoVotes = 0;
 
 function showCalibration() {
 
     $("calibrationStatus").textContent =
+
         "Loaded: " +
-        (calibration.loaded ? "Calibrated" : "Not calibrated") +
+
+        (calibration.loaded
+
+            ? "Calibrated"
+
+            : "Not calibrated") +
+
         " | Unloaded: " +
-        (calibration.unloaded ? "Calibrated" : "Not calibrated");
+
+        (calibration.unloaded
+
+            ? "Calibrated"
+
+            : "Not calibrated");
 }
 
 showCalibration();
 
 // ==================================================
-// ANALYZE WHITE CARGO BLOCK
+// WHITE BLOCK IMAGE ANALYSIS
 // ==================================================
 
 function readCargoFeatures() {
@@ -1524,19 +2074,24 @@ function readCargoFeatures() {
     if (!frame) return null;
 
     const width = frame.width;
+
     const height = frame.height;
 
-    // Only inspect the area where the block sits.
-    // Ignore most of the changing background.
+    // Fixed cargo detection area.
+    // Most of the background is ignored.
 
     const x0 = Math.floor(width * 0.20);
+
     const x1 = Math.floor(width * 0.80);
 
     const y0 = Math.floor(height * 0.38);
+
     const y1 = Math.floor(height * 0.93);
 
     let total = 0;
+
     let white = 0;
+
     let brightness = 0;
 
     for (let y = y0; y < y1; y += 3) {
@@ -1546,21 +2101,29 @@ function readCargoFeatures() {
             const i = (y * width + x) * 4;
 
             const r = frame.data[i];
+
             const g = frame.data[i + 1];
+
             const b = frame.data[i + 2];
 
             const max = Math.max(r, g, b);
+
             const min = Math.min(r, g, b);
 
             const isWhite =
+
                 r > 185 &&
+
                 g > 185 &&
+
                 b > 175 &&
+
                 max - min < 55;
 
             if (isWhite) white++;
 
             brightness +=
+
                 (r + g + b) / (3 * 255);
 
             total++;
@@ -1570,10 +2133,17 @@ function readCargoFeatures() {
     if (!total) return null;
 
     return {
+
         whiteRatio: white / total,
+
         brightness: brightness / total
+
     };
 }
+
+// ==================================================
+// CALIBRATE LOADED AND UNLOADED
+// ==================================================
 
 async function calibrateCargo(type) {
 
@@ -1586,51 +2156,82 @@ async function calibrateCargo(type) {
     const token = ++generation;
 
     $("calibrationStatus").textContent =
+
         "Calibrating " + type + "...";
 
     try {
 
         await openCamera("user", token);
 
-        await sleep(500);
+        // Additional stabilization for calibration.
+
+        await sleep(1000);
+
+        checkToken(token);
 
         const samples = [];
 
-        for (let i = 0; i < 10; i++) {
+        for (let i = 0; i < 15; i++) {
 
-            if (token !== generation) return;
+            checkToken(token);
 
             const sample = readCargoFeatures();
 
-            if (sample) samples.push(sample);
+            if (sample) {
+
+                samples.push(sample);
+            }
+
+            $("calibrationStatus").textContent =
+
+                "Calibrating " + type +
+
+                ": " + (i + 1) + " / 15";
 
             await sleep(150);
         }
 
-        if (!samples.length) {
-            throw new Error("No camera samples captured");
+        if (samples.length < 10) {
+
+            throw new Error(
+                "Not enough camera samples captured"
+            );
         }
 
         calibration[type] = {
+
             whiteRatio:
+
                 samples.reduce(
+
                     (sum, s) => sum + s.whiteRatio,
+
                     0
+
                 ) / samples.length,
 
             brightness:
+
                 samples.reduce(
+
                     (sum, s) => sum + s.brightness,
+
                     0
+
                 ) / samples.length
+
         };
 
         localStorage.setItem(
+
             CALIBRATION_KEY,
+
             JSON.stringify(calibration)
+
         );
 
         cargoVotes = 0;
+
         cargoCandidate = null;
 
         status.cargoStatus = "UNKNOWN";
@@ -1641,23 +2242,30 @@ async function calibrateCargo(type) {
 
         if (calibration.loaded && calibration.unloaded) {
 
-            const separation =
-                featureDistance(
-                    calibration.loaded,
-                    calibration.unloaded
-                );
+            const separation = featureDistance(
+
+                calibration.loaded,
+
+                calibration.unloaded
+
+            );
 
             if (separation < 0.07) {
 
                 $("calibrationStatus").textContent +=
-                    " — Warning: conditions look too similar. Recalibrate.";
+
+                    " — Warning: loaded and unloaded look too similar. Recalibrate.";
             }
         }
 
     } catch (error) {
 
-        $("calibrationStatus").textContent =
-            "Calibration error: " + error.message;
+        if (token === generation) {
+
+            $("calibrationStatus").textContent =
+
+                "Calibration error: " + error.message;
+        }
 
     } finally {
 
@@ -1670,7 +2278,8 @@ async function calibrateCargo(type) {
             status.activeCamera = "OFF";
 
             $("cameraStatus").textContent =
-                "Calibration finished. Start tracking when ready.";
+
+                "Calibration ended. Check calibration status.";
 
             saveStatus();
         }
@@ -1680,13 +2289,16 @@ async function calibrateCargo(type) {
 function featureDistance(a, b) {
 
     return (
+
         Math.abs(a.whiteRatio - b.whiteRatio) * 2 +
+
         Math.abs(a.brightness - b.brightness) * 0.35
+
     );
 }
 
 // ==================================================
-// DETECT LOADED OR UNLOADED
+// AUTOMATIC CARGO DETECTION
 // ==================================================
 
 function detectCargo() {
@@ -1696,43 +2308,66 @@ function detectCargo() {
     if (!reading) return;
 
     $("cargoReading").textContent =
+
         "White area: " +
+
         (reading.whiteRatio * 100).toFixed(1) +
+
         "%";
 
     if (!calibration.loaded || !calibration.unloaded) {
 
         $("cargoReading").textContent +=
+
             " — Calibrate both conditions first.";
 
         return;
     }
 
     const loadedDistance = featureDistance(
+
         reading,
+
         calibration.loaded
+
     );
 
     const unloadedDistance = featureDistance(
+
         reading,
+
         calibration.unloaded
+
     );
 
-    // Reject uncertain readings.
+    // Avoid changing status when the image
+    // does not clearly match either condition.
 
     if (
-        Math.abs(loadedDistance - unloadedDistance) < 0.035
+
+        Math.abs(loadedDistance - unloadedDistance)
+
+        < 0.035
+
     ) {
 
         cargoCandidate = null;
+
         cargoVotes = 0;
+
+        $("cargoReading").textContent +=
+
+            " — Uncertain reading";
 
         return;
     }
 
     const detected =
+
         loadedDistance < unloadedDistance
+
             ? "LOADED"
+
             : "UNLOADED";
 
     if (detected === cargoCandidate) {
@@ -1742,8 +2377,19 @@ function detectCargo() {
     } else {
 
         cargoCandidate = detected;
+
         cargoVotes = 1;
     }
+
+    $("cargoReading").textContent +=
+
+        " | Candidate: " + detected +
+
+        " | Confirmation: " +
+
+        Math.min(cargoVotes, CARGO_CONFIRMATIONS) +
+
+        "/" + CARGO_CONFIRMATIONS;
 
     if (cargoVotes < CARGO_CONFIRMATIONS) return;
 
@@ -1754,22 +2400,33 @@ function detectCargo() {
     status.cargoStatus = detected;
 
     if (
+
         detected === "LOADED" &&
+
         status.lastStop === "STOP1"
+
     ) {
+
         status.deliveryArmed = true;
     }
 
-    // Count one delivered part when the cargo is
-    // removed at STOP4.
+    // Count one delivery when the cargo changes
+    // from loaded to unloaded at STOP4.
 
     if (
+
         previous === "LOADED" &&
+
         detected === "UNLOADED" &&
+
         status.lastStop === "STOP4" &&
+
         !status.segmentStartedAt &&
+
         status.deliveryArmed &&
+
         !status.deliveredThisLap
+
     ) {
 
         status.partsDelivered++;
@@ -1783,7 +2440,7 @@ function detectCargo() {
 }
 
 // ==================================================
-// MANUAL CHECKPOINT CAPTURE
+// MANUAL CHECKPOINT PHOTO
 // ==================================================
 
 async function manualCapture() {
@@ -1803,18 +2460,20 @@ async function manualCapture() {
     } catch (error) {
 
         $("cameraStatus").textContent =
+
             "Capture error: " + error.message;
 
     } finally {
 
         if (token === generation) {
+
             stopTracking();
         }
     }
 }
 
 // ==================================================
-// SHARE LIVE VIEWER LINK
+// LIVE VIEWER LINK
 // ==================================================
 
 async function copyViewerLink() {
@@ -1822,7 +2481,9 @@ async function copyViewerLink() {
     try {
 
         await navigator.clipboard.writeText(
+
             viewerURL.href
+
         );
 
         $("copyLink").textContent = "Copied!";
@@ -1830,6 +2491,7 @@ async function copyViewerLink() {
         setTimeout(() => {
 
             $("copyLink").textContent =
+
                 "Copy Viewer Link";
 
         }, 2000);
@@ -1837,6 +2499,7 @@ async function copyViewerLink() {
     } catch (error) {
 
         $("viewerLink").focus();
+
         $("viewerLink").select();
 
         alert("Select and copy the displayed viewer link.");
@@ -1850,14 +2513,19 @@ async function shareViewerLink() {
         try {
 
             await navigator.share({
+
                 title: "VEX Track Tracker",
+
                 text: "Watch the live VEX car tracking.",
+
                 url: viewerURL.href
+
             });
 
         } catch (error) {
 
             if (error.name !== "AbortError") {
+
                 await copyViewerLink();
             }
         }
@@ -1869,7 +2537,7 @@ async function shareViewerLink() {
 }
 
 // ==================================================
-// RESET SESSION
+// RESET TRACKING SESSION
 // ==================================================
 
 async function resetSession() {
@@ -1877,7 +2545,9 @@ async function resetSession() {
     if (viewerMode) return;
 
     if (!confirm(
+
         "Reset all laps, deliveries and checkpoint photos?"
+
     )) return;
 
     stopTracking();
@@ -1887,25 +2557,30 @@ async function resetSession() {
     photos = {};
 
     cargoCandidate = null;
+
     cargoVotes = 0;
 
     rearMissingTime = 0;
+
     lastRearScan = 0;
-    lastQRSeen = 0;
 
     render();
 
     queueWrite({
+
         status: { ...status },
+
         stops: null
+
     });
 
     $("qrStatus").textContent =
+
         "Session reset. Waiting for STOP1.";
 }
 
 // ==================================================
-// BUTTONS
+// BUTTON CONTROLS
 // ==================================================
 
 $("startButton").onclick = startTracking;
@@ -1913,17 +2588,21 @@ $("startButton").onclick = startTracking;
 $("stopButton").onclick = stopTracking;
 
 $("testRear").onclick =
+
     () => testCamera("environment");
 
 $("testFront").onclick =
+
     () => testCamera("user");
 
 $("manualCapture").onclick = manualCapture;
 
 $("calibrateLoaded").onclick =
+
     () => calibrateCargo("loaded");
 
 $("calibrateUnloaded").onclick =
+
     () => calibrateCargo("unloaded");
 
 $("clearCalibration").onclick = () => {
@@ -1931,13 +2610,17 @@ $("clearCalibration").onclick = () => {
     stopTracking();
 
     calibration = {
+
         loaded: null,
+
         unloaded: null
+
     };
 
     localStorage.removeItem(CALIBRATION_KEY);
 
     cargoCandidate = null;
+
     cargoVotes = 0;
 
     status.cargoStatus = "UNKNOWN";
@@ -1955,33 +2638,47 @@ $("resetButton").onclick = resetSession;
 
 $("retryConnection").onclick = async () => {
 
-    stopTracking();
+    if (!viewerMode) {
+
+        stopTracking();
+    }
 
     await connectFirebase();
 };
 
-// Stop cameras when leaving the page.
+// ==================================================
+// CAMERA CLEANUP
+// ==================================================
 
 window.addEventListener("pagehide", () => {
 
     running = false;
+
     generation++;
 
     releaseCamera();
 });
 
-// Warn viewers when the tracking phone has stopped updating.
+// ==================================================
+// VIEWER CONNECTION MONITOR
+// ==================================================
 
 setInterval(() => {
 
     if (
+
         viewerMode &&
+
         databaseConnected &&
+
         status.activeCamera !== "OFF" &&
+
         Date.now() - status.updatedAt > 15000
+
     ) {
 
         $("connection").textContent =
+
             "Connected — tracking data stale";
 
         $("connection").style.color = "#d97706";
