@@ -2,550 +2,575 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport"
-    content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
 
-  <meta name="apple-mobile-web-app-capable"
-    content="yes">
+<title>VEX Tracker Dual Camera V3</title>
 
-  <title>VEX Track Tracker</title>
+<style>
+* {
+  box-sizing: border-box;
+}
 
-  <style>
-    * {
-      box-sizing: border-box;
-    }
+body {
+  margin: 0;
+  padding: 12px;
+  background: #eef2f7;
+  color: #172033;
+  font-family: Arial, sans-serif;
+}
 
-    body {
-      margin: 0;
-      padding: 12px;
-      background: #eef2f7;
-      color: #172033;
-      font-family: Arial, sans-serif;
-    }
+main {
+  max-width: 1000px;
+  margin: auto;
+}
 
-    main {
-      max-width: 1000px;
-      margin: auto;
-    }
+h1 {
+  text-align: center;
+  font-size: 26px;
+}
 
-    h1 {
-      text-align: center;
-      font-size: 27px;
-    }
+h2 {
+  font-size: 21px;
+}
 
-    h2 {
-      font-size: 21px;
-    }
+.panel {
+  background: white;
+  padding: 16px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  box-shadow: 0 2px 8px #0000000a;
+}
 
-    .panel {
-      background: white;
-      border-radius: 14px;
-      padding: 18px;
-      margin-bottom: 14px;
-      box-shadow: 0 2px 8px #0000000a;
-    }
+.hidden {
+  display: none !important;
+}
 
-    .hidden {
-      display: none !important;
-    }
+.muted {
+  font-size: 14px;
+  color: #64748b;
+}
 
-    .muted {
-      color: #64748b;
-      font-size: 14px;
-    }
+.badge {
+  background: #dbeafe;
+  color: #1e40af;
+  border-radius: 20px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
 
-    .badge {
-      display: inline-block;
-      background: #dbeafe;
-      color: #1e40af;
-      padding: 7px 12px;
-      border-radius: 20px;
-      font-size: 14px;
-    }
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
 
-    .buttons {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 9px;
-      margin: 14px 0;
-    }
+button {
+  background: #2563eb;
+  color: white;
+  border: none;
+  border-radius: 9px;
+  padding: 13px;
+  font-size: 15px;
+  font-weight: bold;
+  cursor: pointer;
+  flex-grow: 1;
+}
 
-    button {
-      border: none;
-      border-radius: 9px;
-      padding: 13px 16px;
-      font-size: 15px;
-      font-weight: bold;
-      background: #2563eb;
-      color: white;
-      cursor: pointer;
-    }
+button.secondary {
+  background: #475569;
+}
 
-    button.secondary {
-      background: #475569;
-    }
+button.danger {
+  background: #dc2626;
+}
 
-    button.danger {
-      background: #dc2626;
-    }
+button:disabled {
+  opacity: 0.45;
+}
 
-    button:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
+input, select {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 16px;
+  margin: 8px 0;
+}
 
-    input, select {
-      width: 100%;
-      padding: 12px;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      font-size: 16px;
-      margin: 6px 0;
-      background: white;
-    }
+.cameraGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
 
-    .cameraGrid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 14px;
-    }
+.cameraBox {
+  background: #f1f5f9;
+  border-radius: 12px;
+  padding: 12px;
+  min-width: 0;
+}
 
-    .cameraBox {
-      background: #f1f5f9;
-      padding: 12px;
-      border-radius: 12px;
-      min-width: 0;
-    }
+video {
+  width: 100%;
+  aspect-ratio: 16/9;
+  object-fit: contain;
+  background: #111;
+  border-radius: 9px;
+}
 
-    video {
-      width: 100%;
-      min-height: 150px;
-      aspect-ratio: 16 / 9;
-      background: #111;
-      border-radius: 10px;
-      object-fit: contain;
-    }
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
 
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-    }
+.stat {
+  background: #f1f5f9;
+  border-radius: 10px;
+  padding: 15px;
+}
 
-    .stat {
-      background: #f1f5f9;
-      border-radius: 12px;
-      padding: 15px;
-    }
+.statValue {
+  font-size: 25px;
+  font-weight: bold;
+  margin-top: 8px;
+}
 
-    .statValue {
-      font-size: 26px;
-      font-weight: bold;
-      margin-top: 7px;
-    }
+.loaded {
+  color: #15803d;
+}
 
-    .loaded {
-      color: #15803d;
-    }
+.unloaded {
+  color: #dc2626;
+}
 
-    .unloaded {
-      color: #dc2626;
-    }
+.track {
+  display: block;
+  width: 100%;
+  max-width: 500px;
+  margin: auto;
+}
 
-    .track {
-      width: 100%;
-      max-width: 500px;
-      display: block;
-      margin: auto;
-    }
+.stopMarker {
+  fill: white;
+  stroke: #475569;
+  stroke-width: 3;
+}
 
-    .stopMarker {
-      fill: white;
-      stroke: #475569;
-      stroke-width: 3;
-    }
+.stopMarker.visited {
+  fill: #22c55e;
+}
 
-    .stopMarker.visited {
-      fill: #22c55e;
-      stroke: #15803d;
-    }
+.progress {
+  background: #e2e8f0;
+  height: 12px;
+  border-radius: 10px;
+  overflow: hidden;
+}
 
-    .progress {
-      height: 12px;
-      border-radius: 10px;
-      background: #e2e8f0;
-      overflow: hidden;
-    }
+#progressBar {
+  width: 0%;
+  height: 100%;
+  background: #2563eb;
+}
 
-    #progressBar {
-      width: 0%;
-      height: 100%;
-      background: #2563eb;
-      transition: width 0.3s;
-    }
+#gallery {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
 
-    #gallery {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-    }
+.photoCard {
+  background: #f1f5f9;
+  padding: 12px;
+  border-radius: 10px;
+}
 
-    .photoCard {
-      padding: 12px;
-      background: #f1f5f9;
-      border-radius: 10px;
-    }
+.photoCard img {
+  width: 100%;
+  border-radius: 8px;
+}
 
-    .photoCard img {
-      width: 100%;
-      border-radius: 8px;
-    }
+#diagnostics {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  background: #f1f5f9;
+  padding: 12px;
+  border-radius: 8px;
+}
 
-    .notice {
-      background: #fff7ed;
-      color: #9a3412;
-      padding: 12px;
-      border-radius: 8px;
-      font-size: 14px;
-    }
-
-    @media (max-width: 650px) {
-      .cameraGrid {
-        grid-template-columns: 1fr;
-      }
-
-      .panel {
-        padding: 14px;
-      }
-
-      button {
-        flex-grow: 1;
-      }
-    }
-  </style>
+@media (max-width: 650px) {
+  .cameraGrid {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
 </head>
 
 <body>
-
 <main>
 
-  <h1 id="pageHeading">VEX Tracker Control</h1>
+<h1 id="pageHeading">
+  VEX Tracker — Dual Camera V3
+</h1>
 
-  <section class="panel">
+<section class="panel">
+  Connection:
+  <span id="connection" class="badge">
+    Connecting...
+  </span>
 
-    Connection:
-    <span id="connection" class="badge">
-      Connecting...
-    </span>
+  <p id="status">Loading...</p>
 
-    <p id="status">Connecting to Firebase...</p>
+  <p id="viewerMessage" class="hidden">
+    You are viewing the live VEX car.
+  </p>
 
-    <p id="viewerMessage" class="hidden">
-      You are viewing live tracking from the VEX car.
-    </p>
+  <p id="lastUpdated" class="muted"></p>
 
-    <p id="lastUpdated" class="muted">
-      Waiting for updates...
-    </p>
+  <p id="buildVersion" class="muted">
+    Waiting for JavaScript V3...
+  </p>
+</section>
 
-  </section>
+<section id="ownerControls" class="panel">
 
-  <section id="ownerControls" class="panel">
+  <h2>Camera Controls</h2>
 
-    <h2>Camera Controls</h2>
-
-    <div class="buttons">
-
-      <button id="startButton">
-        Start Both Cameras
-      </button>
-
-      <button id="stopButton" class="secondary">
-        Stop Both Cameras
-      </button>
-
-      <button id="switchModeButton" class="secondary">
-        Alternating Camera Mode
-      </button>
-
-      <button id="manualButton" class="secondary">
-        Manual Capture Next Stop
-      </button>
-
-      <button id="resetButton" class="danger">
-        Reset Session
-      </button>
-
-    </div>
-
-    <p id="cameraState">Cameras stopped.</p>
-
-    <p id="cameraMessage" class="muted">
-      Start both cameras to begin.
-    </p>
-
-    <div class="cameraGrid">
-
-      <div class="cameraBox">
-
-        <h3>Back Camera — QR Scanner</h3>
-
-        <video id="qrVideo"
-          autoplay muted playsinline>
-        </video>
-
-        <label for="qrCameraSelect">
-          QR scanner camera
-        </label>
-
-        <select id="qrCameraSelect">
-          <option value="">
-            Automatic — Back Camera
-          </option>
-        </select>
-
-        <p id="qrCameraState" class="muted">
-          Camera stopped
-        </p>
-
-      </div>
-
-      <div class="cameraBox">
-
-        <h3>Front Camera — Cargo Detector</h3>
-
-        <video id="cargoVideo"
-          autoplay muted playsinline>
-        </video>
-
-        <label for="cargoCameraSelect">
-          Cargo detection camera
-        </label>
-
-        <select id="cargoCameraSelect">
-          <option value="">
-            Automatic — Front Camera
-          </option>
-        </select>
-
-        <p id="cargoCameraState" class="muted">
-          Camera stopped
-        </p>
-
-      </div>
-
-    </div>
-
-    <h2>Cargo Detection Calibration</h2>
-
-    <p class="muted">
-      Place the white block in front of the selfie camera.
-      Save the LOADED reference, then remove the block
-      and save the UNLOADED reference.
-      Keep the phone mounted in the same position.
-    </p>
-
-    <div class="buttons">
-
-      <button id="calibrateLoadedButton" disabled>
-        Save LOADED Reference
-      </button>
-
-      <button id="calibrateUnloadedButton" disabled>
-        Save UNLOADED Reference
-      </button>
-
-    </div>
-
-    <p id="calibrationStatus" class="muted">
-      Calibration needed.
-    </p>
-
-    <div class="notice">
-      Some iPhone browsers cannot run both cameras
-      simultaneously. Alternating mode switches between
-      QR scanning and cargo detection.
-    </div>
-
-    <h2>Live Viewer Link</h2>
-
-    <input id="shareLink" readonly
-      placeholder="Viewer link will appear here">
-
-    <button id="copyLinkButton">
-      Copy Viewer Link
+  <div class="buttons">
+    <button id="startButton">
+      Start Both Cameras
     </button>
 
-    <p id="copyStatus" class="muted"></p>
+    <button id="stopButton" class="secondary">
+      Stop Both Cameras
+    </button>
+  </div>
 
-  </section>
+  <div class="buttons">
+    <button id="rearOnlyButton" class="secondary">
+      Test Back Camera
+    </button>
 
-  <section class="panel">
+    <button id="frontOnlyButton" class="secondary">
+      Test Front Camera
+    </button>
+  </div>
 
-    <h2>Live Car Status</h2>
+  <div class="buttons">
+    <button id="manualButton" class="secondary">
+      Manual Capture Next Stop
+    </button>
 
-    <div class="stats">
+    <button id="resetButton" class="danger">
+      Reset Session
+    </button>
+  </div>
 
-      <div class="stat">
-        Completed Laps
-        <div id="lapCount" class="statValue">0</div>
-      </div>
+  <p id="cameraState">Cameras stopped.</p>
 
-      <div class="stat">
-        Cargo Status
-        <div id="cargoStatus" class="statValue">
-          UNKNOWN
-        </div>
-      </div>
+  <p id="cameraMessage" class="muted">
+    Press Start Both Cameras.
+  </p>
 
-      <div class="stat">
-        Last Stop
-        <div id="lastStop" class="statValue">None</div>
-      </div>
+  <div class="cameraGrid">
 
-      <div class="stat">
-        Next Stop
-        <div id="nextStop" class="statValue">STOP 1</div>
-      </div>
+    <div class="cameraBox">
+      <h3>Back Camera — QR Scanner</h3>
 
+      <video id="qrVideo"
+        autoplay muted playsinline>
+      </video>
+
+      <label for="qrCameraSelect">
+        QR scanner camera
+      </label>
+
+      <select id="qrCameraSelect">
+        <option value="">
+          Automatic — Back Camera
+        </option>
+      </select>
+
+      <p id="qrCameraState" class="muted">
+        Inactive
+      </p>
     </div>
 
-    <p id="progressText">0 of 4 stops completed</p>
+    <div class="cameraBox">
+      <h3>Front Camera — Cargo Detector</h3>
 
-    <div class="progress">
-      <div id="progressBar"></div>
+      <video id="cargoVideo"
+        autoplay muted playsinline>
+      </video>
+
+      <label for="cargoCameraSelect">
+        Cargo detector camera
+      </label>
+
+      <select id="cargoCameraSelect">
+        <option value="">
+          Automatic — Front Camera
+        </option>
+      </select>
+
+      <p id="cargoCameraState" class="muted">
+        Inactive
+      </p>
     </div>
 
-  </section>
+  </div>
 
-  <section class="panel">
+  <h2>Cargo Calibration</h2>
 
-    <h2>Live Track Map</h2>
+  <p class="muted">
+    Mount the phone on the car.
+    Place the white block in view of the front camera.
+    Save the LOADED reference, remove the block,
+    and save the UNLOADED reference.
+  </p>
 
-    <svg class="track" viewBox="0 0 340 300">
+  <div class="buttons">
+    <button id="calibrateLoadedButton" disabled>
+      Save LOADED Reference
+    </button>
 
-      <rect x="75" y="55"
-        width="190" height="190"
-        rx="20"
-        fill="none"
-        stroke="#334155"
-        stroke-width="36"/>
+    <button id="calibrateUnloadedButton" disabled>
+      Save UNLOADED Reference
+    </button>
+  </div>
 
-      <rect x="75" y="55"
-        width="190" height="190"
-        rx="20"
-        fill="none"
-        stroke="#f8fafc"
-        stroke-width="2"
-        stroke-dasharray="10 10"/>
+  <p id="calibrationStatus" class="muted">
+    Calibration needed.
+  </p>
 
-      <!-- Bridges on the short sides -->
+  <h2>Live Viewer Link</h2>
 
-      <rect x="135" y="35"
-        width="70" height="40"
-        rx="4"
-        fill="#b45309"
-        stroke="#78350f"
-        stroke-width="3"/>
+  <input id="shareLink" readonly>
 
-      <rect x="135" y="225"
-        width="70" height="40"
-        rx="4"
-        fill="#b45309"
-        stroke="#78350f"
-        stroke-width="3"/>
+  <button id="copyLinkButton">
+    Copy Viewer Link
+  </button>
 
-      <g fill="#fde68a" stroke="#78350f">
-        <path d="M145 35V75 M155 35V75
-                 M165 35V75 M175 35V75
-                 M185 35V75 M195 35V75"/>
+  <p id="copyStatus" class="muted"></p>
 
-        <path d="M145 225V265 M155 225V265
-                 M165 225V265 M175 225V265
-                 M185 225V265 M195 225V265"/>
-      </g>
+  <h2>Camera Diagnostics</h2>
 
-      <circle id="marker-STOP1"
-        class="stopMarker"
-        cx="75" cy="55" r="12"/>
+  <div id="diagnostics">
+    Waiting for camera startup...
+  </div>
 
-      <circle id="marker-STOP2"
-        class="stopMarker"
-        cx="75" cy="245" r="12"/>
+</section>
 
-      <circle id="marker-STOP3"
-        class="stopMarker"
-        cx="265" cy="245" r="12"/>
+<section class="panel">
 
-      <circle id="marker-STOP4"
-        class="stopMarker"
-        cx="265" cy="55" r="12"/>
+  <h2>Live Car Status</h2>
 
-      <g font-size="13" font-weight="bold"
-        fill="#172033" text-anchor="middle">
+  <div class="stats">
 
-        <text x="75" y="20">STOP 1</text>
-        <text x="75" y="290">STOP 2</text>
-        <text x="265" y="290">STOP 3</text>
-        <text x="265" y="20">STOP 4</text>
+    <div class="stat">
+      Completed Laps
+      <div id="lapCount" class="statValue">0</div>
+    </div>
 
-        <text x="170" y="140">VEX TRACK</text>
-        <text x="170" y="160">Counterclockwise</text>
+    <div class="stat">
+      Cargo Status
+      <div id="cargoStatus" class="statValue">
+        UNKNOWN
+      </div>
+    </div>
 
-      </g>
+    <div class="stat">
+      Last Stop
+      <div id="lastStop" class="statValue">
+        None
+      </div>
+    </div>
 
-      <g fill="#facc15">
-        <path d="M68 135 L82 135 L75 150 Z"/>
-        <path d="M258 165 L272 165 L265 150 Z"/>
-      </g>
+    <div class="stat">
+      Next Stop
+      <div id="nextStop" class="statValue">
+        STOP 1
+      </div>
+    </div>
 
-      <g id="trackCar" transform="translate(75 55)">
+  </div>
 
-        <rect x="-15" y="-12"
-          width="30" height="24"
-          rx="5" fill="#2563eb"
-          stroke="white" stroke-width="2"/>
+  <p id="progressText">
+    0 of 4 stops completed
+  </p>
 
-        <rect x="-10" y="-7"
-          width="20" height="14"
-          rx="3" fill="#93c5fd"/>
+  <div class="progress">
+    <div id="progressBar"></div>
+  </div>
 
-        <rect x="-17" y="-11"
-          width="5" height="8" fill="#111"/>
+</section>
 
-        <rect x="12" y="-11"
-          width="5" height="8" fill="#111"/>
+<section class="panel">
 
-        <rect x="-17" y="3"
-          width="5" height="8" fill="#111"/>
+  <h2>Live Track Map</h2>
 
-        <rect x="12" y="3"
-          width="5" height="8" fill="#111"/>
+  <svg class="track" viewBox="0 0 340 300">
 
-      </g>
+    <rect x="75" y="55"
+      width="190" height="190"
+      rx="20" fill="none"
+      stroke="#334155"
+      stroke-width="36"/>
 
-    </svg>
+    <rect x="75" y="55"
+      width="190" height="190"
+      rx="20" fill="none"
+      stroke="white"
+      stroke-width="2"
+      stroke-dasharray="10 10"/>
 
-    <p id="trackPosition">
-      Car position: Waiting for STOP 1
-    </p>
+    <!-- Bridges -->
 
-  </section>
+    <rect x="135" y="35"
+      width="70" height="40"
+      rx="4" fill="#b45309"
+      stroke="#78350f" stroke-width="3"/>
 
-  <section class="panel">
+    <rect x="135" y="225"
+      width="70" height="40"
+      rx="4" fill="#b45309"
+      stroke="#78350f" stroke-width="3"/>
 
-    <h2>Checkpoint Photos</h2>
+    <g stroke="#78350f">
+      <path d="M145 35V75 M155 35V75
+      M165 35V75 M175 35V75
+      M185 35V75 M195 35V75"/>
 
-    <div id="gallery"></div>
+      <path d="M145 225V265 M155 225V265
+      M165 225V265 M175 225V265
+      M185 225V265 M195 225V265"/>
+    </g>
 
-  </section>
+    <circle id="marker-STOP1"
+      class="stopMarker"
+      cx="75" cy="55" r="12"/>
+
+    <circle id="marker-STOP2"
+      class="stopMarker"
+      cx="75" cy="245" r="12"/>
+
+    <circle id="marker-STOP3"
+      class="stopMarker"
+      cx="265" cy="245" r="12"/>
+
+    <circle id="marker-STOP4"
+      class="stopMarker"
+      cx="265" cy="55" r="12"/>
+
+    <g font-size="13"
+      font-weight="bold"
+      fill="#172033"
+      text-anchor="middle">
+
+      <text x="75" y="20">STOP 1</text>
+      <text x="75" y="290">STOP 2</text>
+      <text x="265" y="290">STOP 3</text>
+      <text x="265" y="20">STOP 4</text>
+
+      <text x="170" y="140">VEX TRACK</text>
+      <text x="170" y="160">
+        Counterclockwise
+      </text>
+
+    </g>
+
+    <g fill="#facc15">
+      <path d="M68 135 L82 135 L75 150 Z"/>
+      <path d="M258 165 L272 165 L265 150 Z"/>
+    </g>
+
+    <g id="trackCar"
+      transform="translate(75 55)">
+
+      <rect x="-15" y="-12"
+        width="30" height="24"
+        rx="5" fill="#2563eb"
+        stroke="white" stroke-width="2"/>
+
+      <rect x="-10" y="-7"
+        width="20" height="14"
+        rx="3" fill="#93c5fd"/>
+
+      <rect x="-17" y="-11"
+        width="5" height="8" fill="#111"/>
+
+      <rect x="12" y="-11"
+        width="5" height="8" fill="#111"/>
+
+      <rect x="-17" y="3"
+        width="5" height="8" fill="#111"/>
+
+      <rect x="12" y="3"
+        width="5" height="8" fill="#111"/>
+
+    </g>
+
+  </svg>
+
+  <p id="trackPosition">
+    Car position: Waiting for STOP 1
+  </p>
+
+</section>
+
+<section class="panel">
+
+  <h2>Checkpoint Photos</h2>
+
+  <div id="gallery"></div>
+
+</section>
 
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 
-<script type="module" src="./app.js?v=4"></script>
+<script type="module">
+  try {
+    const appScope = new URL("./", location.href).href;
+    const wasControlled = Boolean(
+      navigator.serviceWorker?.controller
+    );
+
+    if ("serviceWorker" in navigator) {
+      const registrations =
+        await navigator.serviceWorker.getRegistrations();
+
+      await Promise.all(
+        registrations
+          .filter(r => r.scope === appScope)
+          .map(r => r.unregister())
+      );
+    }
+
+    if (
+      wasControlled &&
+      !sessionStorage.getItem("vex-v3-reloaded")
+    ) {
+      sessionStorage.setItem(
+        "vex-v3-reloaded", "yes"
+      );
+
+      location.reload();
+    } else {
+      await import("./dual-camera-v3.js?build=301");
+    }
+
+  } catch (error) {
+    document.getElementById("buildVersion").textContent =
+      "JavaScript loading error: " + error.message;
+  }
+</script>
 
 </body>
 </html>
